@@ -6,6 +6,31 @@ SGV es una solución .NET 10 con Clean Architecture, ASP.NET Core API, Razor Pag
 
 ---
 
+## Entorno de trabajo: Forgejo principal, GitHub backup
+
+**El origen canónico del repositorio es Forgejo.** GitHub queda únicamente
+como réplica de respaldo.
+
+| Rol | Plataforma | URL |
+|---|---|---|
+| Principal (issues, PRs, releases, CI) | Forgejo | `https://forgejo.elflacoseba.online/elflacoseba/SGV` |
+| Respaldo (réplica automática) | GitHub | `https://github.com/elflacoseba/SGV` |
+
+Reglas operativas:
+
+- `origin` apunta a **Forgejo**. Es el remote contra el que se hace `push`,
+  se abren PRs y se trackean issues.
+- `github` es un remote de **respaldo**. No se trabaja contra él; solo se usa
+  para push manual de emergencia o para verificar la integridad de la réplica.
+- La réplica GitHub se mantiene con un **push mirror configurado en Forgejo**
+  (intervalo 1 h + sincronización en cada commit). No hace falta pushear a
+  GitHub manualmente.
+- Los issues, PRs, milestones y releases se gestionan en **Forgejo**.
+- Procedimiento de restauración desde el respaldo y verificación de la
+  réplica: `docs/how-to/13-trabajar-contra-forgejo.md`.
+
+---
+
 ## Principio fundamental de trabajo
 
 La metodología del proyecto debe proteger la calidad sin introducir burocracia innecesaria.
@@ -382,7 +407,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - Si no querés tocar `secrets.json`, podés setear `ConnectionStrings__SgvDatabase` como variable de entorno.
 - El placeholder dev en `src/SGV.Api/appsettings.Development.json` (commiteado como ayuda de primer arranque) sirve solo para desarrollo local; **NO es apto para producción**. Reemplazá su `Jwt:SigningKey` con `dotnet user-secrets` antes de cualquier uso real.
 - Las claves con `:` en user-secrets deben tipearse SIN espacios.
-- **Sí hay GitHub CI** (`.github/workflows/ci.yml`). Se ejecuta en PRs y pushes a `develop`/`main`, levanta un servicio `mysql:8.0`, compila y testea con MySQL real (`[MySqlFact]`), requiere el secret `JWT_SIGNING_KEY` y verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`). Localmente los tests `[MySqlFact]` se skipean solos cuando no hay conexión; corré toda la suite con `dotnet test SGV.slnx` cuando la tarea requiera validación completa.
+- **Sí hay CI** (`.forgejo/workflows/ci.yml` en Forgejo Actions — principal — y `.github/workflows/ci.yml` en GitHub Actions — respaldo). Se ejecuta en PRs y pushes a `develop`/`main`, levanta un servicio `mysql:8.0`, compila y testea con MySQL real (`[MySqlFact]`), requiere el secret `JWT_SIGNING_KEY` y verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`). La instancia Forgejo todavía no tiene `act_runner` registrado, así que hoy el pipeline se ejecuta en la réplica de GitHub. Localmente los tests `[MySqlFact]` se skipean solos cuando no hay conexión; corré toda la suite con `dotnet test SGV.slnx` cuando la tarea requiera validación completa.
 
 ---
 
@@ -407,7 +432,8 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - `openspec/config.yaml`: configuración SDD/OpenSpec del repo.
 - `openspec/changes/<cambio>/`: artefactos de cambio.
 - `InspinaTemplate/`: template de referencia importado para la shell web.
-- `.github/workflows/ci.yml`: pipeline de CI activo (PRs/pushes a `develop` y `main`).
+- `.forgejo/workflows/ci.yml`: pipeline de CI principal (Forgejo Actions).
+- `.github/workflows/ci.yml`: pipeline de CI de respaldo (GitHub Actions, corre sobre la réplica).
 
 ---
 
@@ -512,6 +538,7 @@ Si un único test cubre correctamente una lógica sencilla, no crear tests adici
 - Las operaciones write de cargos, habilidades y usuarios están protegidas por rol `Administrador`.
 - `SGV.Web` es una shell Razor Pages apoyada en Inspinia.
 - La cookie de autenticación web y la política CORS de la API se endurecieron por ambiente en la issue #101.
+- **Forgejo es el origen canónico** (`origin`); GitHub es solo réplica de respaldo (`github`) vía push mirror. No volver a hacer `origin` = GitHub ni trabajar issues/PRs en GitHub.
 - Revisá `docs/decisiones-implementacion.md` antes de modificar persistencia, auditoría, ocupaciones o seguridad.
 - **Mapa de bloques GUID para catálogos inmutables**: `70000000-…` reservado para `NivelCargo`, `71000000-…` reservado para `TipoDocumento`, `72000000-…` reservado para `CategoriaHabilidad`. Cualquier catálogo inmutable nuevo debe pedir un bloque contiguo y actualizar la documentación correspondiente.
 
@@ -591,6 +618,7 @@ Cada artefacto debe aportar información útil al proceso.
 - Toda respuesta conversacional al usuario debe salir en español.
 - Verificá claims técnicos contra código o documentos antes de afirmarlos.
 - Preservá cambios del usuario en curso.
+- Trabajá contra **Forgejo** (`origin`): issues, PRs, releases y pushes. GitHub es la réplica de respaldo.
 - Determiná primero la complejidad de la tarea.
 - Aplicá el proceso proporcional a esa complejidad.
 - Para tareas TRIVIALES y PEQUEÑAS, evitá SDD y análisis de repositorio innecesarios.

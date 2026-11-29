@@ -74,6 +74,7 @@ Más detalle de arquitectura y decisiones técnicas en
 | Entender el patrón `Reconstitute` + `InternalsVisibleTo` | [`E-04-11`](./explanation/11-patron-reconstitute-internalsvisibleto.md) |
 | Entender los bloques GUID reservados para catálogos | [`E-04-12`](./explanation/12-catalogos-inmutables-bloques-guid.md) |
 | Entender cómo usa OpenSpec este repo | [`E-04-13`](./explanation/13-openspec-sdd-en-este-repo.md) |
+| Saber dónde está el repo principal y cómo se replica a GitHub | [`H-02-13`](./how-to/13-trabajar-contra-forgejo.md) |
 
 ## Tutorials (4)
 
@@ -87,7 +88,7 @@ exitoso con pasos copy-paste friendly. Asumen contexto cero.
 | T-01-03 | [Correr la suite de tests completa](./tutorials/03-correr-suite-tests.md) | Antes de tocar código por primera vez |
 | T-01-04 | [Hacer tu primer cambio siguiendo Clean Architecture](./tutorials/04-primer-cambio-clean-architecture.md) | Antes del primer PR |
 
-## How-to guides (12)
+## How-to guides (13)
 
 Documentos **problem-oriented**. Pasos directos para resolver un problema
 concreto. Asumen contexto básico del sistema.
@@ -106,6 +107,7 @@ concreto. Asumen contexto básico del sistema.
 | H-02-10 | [Forzar el setup inicial](./how-to/10-forzar-setup-inicial.md) | Sistema nuevo sin admin creado |
 | H-02-11 | [Ejecutar solo los tests de un módulo](./how-to/11-ejecutar-tests-de-un-modulo.md) | Iteración rápida sobre un módulo |
 | H-02-12 | [Configurar SMTP real (no `Logger`)](./how-to/12-configurar-smtp-real.md) | Salir del modo Logger en staging/prod |
+| H-02-13 | [Trabajar contra Forgejo (remotes, réplica y restauración)](./how-to/13-trabajar-contra-forgejo.md) | Push, issues y PRs van a Forgejo; GitHub es la réplica de respaldo |
 
 ## Reference (12)
 
@@ -173,8 +175,8 @@ decisiones de diseño. Sin pasos numerados; prosa reflexiva, admite diagramas.
 
 ## Estado de la documentación
 
-- **41 documentos** generados: 4 tutorials + 12 how-to + 12 reference + 13 explanation.
-- **6 101 líneas** totales en `docs/`.
+- **42 documentos** generados: 4 tutorials + 13 how-to + 12 reference + 13 explanation.
+- **7 044 líneas** totales en `docs/`.
 - **Cobertura**: todas las áreas principales del código están documentadas
   (arquitectura, auth, auditoría, módulos de negocio, infraestructura,
   despliegue, configuración).
