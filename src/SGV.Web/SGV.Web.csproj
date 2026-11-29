@@ -15,9 +15,15 @@
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
   </ItemGroup>
 
-  <!-- Shared HealthCheckResponseWriter from SGV.Api — linked, not duplicated -->
+  <!-- Shared HealthCheckResponseWriter from SGV.Api - linked, not duplicated -->
   <ItemGroup>
     <Compile Include="..\SGV.Api\Infrastructure\Health\HealthCheckResponseWriter.cs" Link="Infrastructure\Health\HealthCheckResponseWriter.cs" />
+  </ItemGroup>
+
+  <!-- Shared reverse proxy support from SGV.Api - linked, not duplicated -->
+  <ItemGroup>
+    <Compile Include="..\SGV.Api\Infrastructure\ReverseProxy\ReverseProxyOptions.cs" Link="Infrastructure\ReverseProxy\ReverseProxyOptions.cs" />
+    <Compile Include="..\SGV.Api\Infrastructure\ReverseProxy\ReverseProxyExtensions.cs" Link="Infrastructure\ReverseProxy\ReverseProxyExtensions.cs" />
   </ItemGroup>
 
 </Project>

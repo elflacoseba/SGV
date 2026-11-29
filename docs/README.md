@@ -75,6 +75,7 @@ Más detalle de arquitectura y decisiones técnicas en
 | Entender los bloques GUID reservados para catálogos | [`E-04-12`](./explanation/12-catalogos-inmutables-bloques-guid.md) |
 | Entender cómo usa OpenSpec este repo | [`E-04-13`](./explanation/13-openspec-sdd-en-este-repo.md) |
 | Saber dónde está el repo principal y cómo se replica a GitHub | [`H-02-13`](./how-to/13-trabajar-contra-forgejo.md) |
+| Publicar la API y el shell web en el NASFLACO | [`H-02-14`](./how-to/14-publicar-en-nasflaco.md) |
 
 ## Tutorials (4)
 
@@ -108,6 +109,7 @@ concreto. Asumen contexto básico del sistema.
 | H-02-11 | [Ejecutar solo los tests de un módulo](./how-to/11-ejecutar-tests-de-un-modulo.md) | Iteración rápida sobre un módulo |
 | H-02-12 | [Configurar SMTP real (no `Logger`)](./how-to/12-configurar-smtp-real.md) | Salir del modo Logger en staging/prod |
 | H-02-13 | [Trabajar contra Forgejo (remotes, réplica y restauración)](./how-to/13-trabajar-contra-forgejo.md) | Push, issues y PRs van a Forgejo; GitHub es la réplica de respaldo |
+| H-02-14 | [Publicar SGV.Api y SGV.Web en el NASFLACO](./how-to/14-publicar-en-nasflaco.md) | Desplegar la API y el shell web detrás del Cloudflare Tunnel |
 
 ## Reference (12)
 

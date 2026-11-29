@@ -13,6 +13,7 @@ Referencia de cada sección de configuración tipada consumida por `SGV.Api` y `
 | `ConnectionStrings:SgvDatabase` | `string` | API | — | Incluye `Server=` y `Database=` |
 | `MySql:ServerVersion` | `string` (Version) | API | `8.0.36` | Evita `ServerVersion.AutoDetect` |
 | `AllowedOrigins` | `string[]` | API | (en Development: any origin) | CORS allow-list fuera de Development |
+| `ReverseProxy` | `ReverseProxyOptions` | API, Web | `Enabled=false` | Lista de proxies de confianza (fail-loud) |
 | `Logging:*` | estándar Microsoft | API, Web | — | — |
 | `xunit.runner.json` | JSON | Tests | — | Sólo en `SGV.Tests` |
 
@@ -111,6 +112,20 @@ Equivalente en variable de entorno: `MySql__ServerVersion`.
 
 Equivalentes en variables de entorno: `AllowedOrigins__0`, `AllowedOrigins__1`, etc. (ver how-to `06-configurar-allowed-origins-produccion.md`).
 
+## `ReverseProxy`
+
+Sección bindeada a `ReverseProxyOptions`. API y Web (compartida).
+
+| Clave | Default | Tipo | Validación |
+| --- | --- | --- | --- |
+| `Enabled` | `false` | `bool` | — |
+| `KnownProxies` | `[]` | `string[]` | Cada entrada debe ser una IP parseable; si no, `ValidateOnStart` aborta el arranque |
+| `KnownNetworks` | `[]` | `string[]` | Cada entrada debe ser un CIDR parseable (ej. `172.16.0.0/12`); si no, `ValidateOnStart` aborta el arranque |
+
+Equivalentes en variables de entorno: `ReverseProxy__Enabled`, `ReverseProxy__KnownProxies__0`, `ReverseProxy__KnownNetworks__0`.
+
+Sólo tiene efecto si la app corre detrás de un proxy TLS. La lista de confianza es **exacta**: se limpia la lista por defecto del framework (que confía en loopback) y sólo se confía lo configurado. Detalle y consecuencias: `docs/decisiones-implementacion.md` § Reverse proxy y `UseForwardedHeaders`.
+
 ## Variables de entorno operativas adicionales
 
 | Variable | Sección equivalente | Notas |
@@ -121,6 +136,9 @@ Equivalentes en variables de entorno: `AllowedOrigins__0`, `AllowedOrigins__1`, 
 | `ConnectionStrings__SgvDatabase` | (ver arriba) | — |
 | `Jwt__SigningKey` | (ver arriba) | El secreto más sensible (lo leen **API y Web**) |
 | `SgvApi__BaseUrl` | `SgvApi:BaseUrl` | Sólo Web: URL base de `SGV.Api` |
+| `ReverseProxy__Enabled` | `ReverseProxy:Enabled` | Sólo en ambientes con proxy TLS |
+| `ReverseProxy__KnownProxies__N` | `ReverseProxy:KnownProxies` | IPs exactas de proxies de confianza |
+| `ReverseProxy__KnownNetworks__N` | `ReverseProxy:KnownNetworks` | CIDR de proxies de confianza |
 
 ## `appsettings.*.json`
 
