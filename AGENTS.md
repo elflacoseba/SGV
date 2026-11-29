@@ -389,7 +389,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 ## Estructura del Proyecto y Organización
 
 - `SGV.slnx`: solución principal del repositorio.
-- `global.json`: fija SDK `10.0.300`.
+- `global.json`: fija SDK `10.0.404`.
 - `src/SGV.Dominio/`: entidades, value objects y reglas de negocio.
 - `src/SGV.Aplicacion/`: casos de uso, contratos (interfaces) de servicios, validaciones y servicios. Solo depende de `SGV.Dominio` y `SGV.Contracts`.
 - `src/SGV.Contracts/`: **wire-types compartidos** entre `SGV.Api` y `SGV.Web` (records/DTOs de request/response/result + constantes). Es una **leaf** del grafo.
@@ -413,7 +413,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 
 ## Stack Técnico y Restricciones
 
-- .NET 10 (`net10.0`) con SDK `10.0.300`.
+- .NET 10 (`net10.0`) con SDK `10.0.404`.
 - C# 14, nullable enabled e implicit usings enabled.
 - Clean Architecture: `Dominio -> Aplicacion -> Infraestructura`, con `Api` como composition root.
 - ASP.NET Core API + Swagger (`Swashbuckle.AspNetCore`).
@@ -426,7 +426,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - FluentValidation en capa de aplicación.
 - Bun + Gulp para assets del frontend.
 - Google Charts OrgChart para la vista de organigrama.
-- xUnit 2.9.2 + `Microsoft.NET.Test.Sdk` + `coverlet.collector`.
+- xUnit 2.9.3 + `Microsoft.NET.Test.Sdk 18.12.0` + `coverlet.collector 10.1.1`.
 
 ---
 

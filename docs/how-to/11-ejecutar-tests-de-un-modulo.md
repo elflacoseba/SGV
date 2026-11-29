@@ -1,6 +1,6 @@
 # H-02-11 — Ejecutar solo los tests de un módulo
 
-La suite completa tarda varios minutos. Para iterar sobre un módulo (Personas, Vacantes, Auth, Auditoría, etc.), filtrá por namespace o por atributo. xUnit 2.9.2 acepta filtros por FullyQualifiedName, DisplayName y atributos personalizados.
+La suite completa tarda varios minutos. Para iterar sobre un módulo (Personas, Vacantes, Auth, Auditoría, etc.), filtrá por namespace o por atributo. xUnit 2.9.3 acepta filtros por FullyQualifiedName, DisplayName y atributos personalizados.
 
 ---
 

@@ -9,7 +9,7 @@ pantalla de configuración inicial del primer administrador.
 
 ## Prerrequisitos
 
-1. **.NET SDK 10.0.300 o superior.** El repositorio fija la versión en
+1. **.NET SDK 10.0.404 o superior.** El repositorio fija la versión en
    `global.json` con `rollForward: latestMajor`. Verificá con
    `dotnet --version`.
 2. **Bun 1.3+** para el pipeline de assets del frontend. Instalación:
@@ -31,7 +31,7 @@ dotnet restore SGV.slnx
 ```
 
 **Verificación:** la restauración termina sin errores. `global.json` fuerza el
-SDK `10.0.300`; cualquier SDK anterior aborta el comando.
+SDK `10.0.404`; cualquier SDK anterior aborta el comando.
 
 ---
 

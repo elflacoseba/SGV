@@ -510,15 +510,39 @@ abiertos en código ni en docs:
 
 ## Integración Continua
 
-No se utiliza GitHub CI. El repo es unipersonal en etapa de desarrollo activo; los tests que requieren MySQL (`[MySqlFact]`) no pueden ejecutarse en runners de GitHub sin una base de datos real y la suite completa tarda más de lo razonable para feedback iterativo. La validación se hace localmente con `dotnet test SGV.slnx`. Los tests `[MySqlFact]` se skipean automáticamente cuando no hay conexión MySQL disponible. El workflow `.github/workflows/ci.yml` existe como referencia pero está desactivado.
+El repositorio **usa GitHub CI** en `.github/workflows/ci.yml`, que se dispara en pull requests y pushes a `develop`/`main`. El workflow levanta un servicio `mysql:8.0`, ejecuta `bun audit --audit-level=high`, `bun run build`, verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`) y corre `dotnet test` con `ConnectionStrings__SgvDatabase` y `Jwt__SigningKey` provistas por secrets, de modo que los tests `[MySqlFact]` se ejecutan contra MySQL real. Localmente la validación se hace con `dotnet test SGV.slnx`; los tests `[MySqlFact]` se skipean automáticamente cuando no hay conexión MySQL disponible.
 
 ## SDK y Target Framework
 
-Los proyectos apuntan a `net10.0` (.NET 10). El archivo `global.json` fija el SDK en `10.0.300` con roll-forward `latestMajor` para permitir compatibilidad con versiones posteriores del SDK 10.x.
+Los proyectos apuntan a `net10.0` (.NET 10). El archivo `global.json` fija el SDK en `10.0.404` con roll-forward `latestMajor` para permitir compatibilidad con versiones posteriores del SDK 10.x.
 
 ## Proveedor de Base de Datos
 
-Se utiliza Pomelo Entity Framework Core 9.x como proveedor único para MySQL 8. Los paquetes `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Pomelo.EntityFrameworkCore.MySql` permanecen en versiones 9.x porque Pomelo 9 depende de EF Core relational `>= 9.0.0 && < 9.0.999`. SQL Server no se soporta como proveedor activo.
+Se utiliza Pomelo Entity Framework Core 9.x como proveedor único para MySQL 8. Los paquetes `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Pomelo.EntityFrameworkCore.MySql` permanecen en versiones 9.x porque Pomelo 9 depende de EF Core relational `>= 9.0.0 && < 9.0.999`; la versión concreta en uso es **EF Core 9.0.23** (último parche de la serie 9). SQL Server no se soporta como proveedor activo.
+
+## Política de actualización de dependencias
+
+Vigente desde la rama `chore/update-dependencies`. Reglas para mantener el árbol de paquetes sano sin romper las decisiones técnicas ya tomadas:
+
+### Congelamiento de EF Core en la línea 9.x
+
+Pomelo.EntityFrameworkCore.MySql 9.0.0 declara dependencia de `Microsoft.EntityFrameworkCore.Relational >= 9.0.0 && < 9.0.999`. Por eso EF Core queda en **9.0.23** hasta que exista un Pomelo 10.x compatible con EF Core 11. El salto a EF Core 11 exige primero el salto de Pomelo y no se fuerza mientras tanto.
+
+### Pins explícitos de paquetes transitivos con advisories
+
+`MySqlConnector 2.6.2` se declara de forma explícita en `SGV.Infraestructura.csproj` (aunque Pomelo lo referencia transitivamente) para corregir `GHSA-473q-m89c-ghf8` (NU1902) sin depender de la resolución transitiva. Regla general: todo advisory transitivo de severidad alta o crítica se corrige con un pin explícito en el `.csproj` del proyecto que lo consume.
+
+### Paquetes frontend: `overrides` como mecanismo de corrección
+
+`src/SGV.Web/package.json` mantiene un bloque `overrides` para fijar versiones seguras de dependencias transitivas (`micromatch`, `postcss`, `ws`, `nanoid`, `brace-expansion`, etc.). El orden de preferencia es: **primero eliminar la cadena vulnerable** (quitando del `package.json` los plugins que el `gulpfile.js` no usa) y solo, si la cadena es necesaria, recurrir a un `override` que fije la versión parcheada.
+
+### Sustitución de `pixrem` por `postcss-pixrem`
+
+`pixrem@5.0.0` dependía de `postcss@^7` (dos advisories altos) y usaba la API `postcss.plugin()` de PostCSS 7. Se sustituye por `postcss-pixrem@6.0.6`, fork mantenido compatible con PostCSS 8, sin dependencia de `postcss` y con salida CSS **byte-a-byte idéntica** verificada sobre los assets del proyecto. `gulp-sourcemaps` y `gulp-autoprefixer` se eliminaron del `package.json` porque el `gulpfile.js` no los usa y arrastraban `css@3` y `autoprefixer@9` (→ `postcss@7`).
+
+### Auditoría de dependencias frontend en CI
+
+`bun audit --audit-level=high` corre en CI y debe terminar sin vulnerabilidades altas. El pipeline de assets (`bun run build`) debe ser determinista: el CI verifica `git diff --exit-code -- bun.lock wwwroot` para detectar assets desactualizados.
 
 ## Dualidad de paths: MySQL local (EF Core) + MariaDB producción (script SQL standalone)
 
@@ -1232,7 +1256,7 @@ dotnet test SGV.slnx --no-build --filter "FullyQualifiedName~Ocupaciones"
 
 ### Decisión
 
-Una sola taxonomía `ErrorCategoria` definida como `enum` append-only en `src/SGV.Contracts/Comun/ErrorCategoria.cs`. Mantiene `SGV.Contracts` como leaf (verificado: `SGV.Contracts.csproj` solo referencia `Microsoft.IdentityModel.Tokens 8.14.0`). Cada uno de los seis `*Error` records (`HabilidadError`, `CargoError`, `PuestoError`, `UnidadOrganizativaError`, `CargoSkillError`, `UsuarioError`) y los cinco `*DeleteResult` ganan `Categoria: ErrorCategoria`. Los enums `*ErrorType` vigentes se marcan `[Obsolete]` durante el ciclo del change y se eliminan al archivar.
+Una sola taxonomía `ErrorCategoria` definida como `enum` append-only en `src/SGV.Contracts/Comun/ErrorCategoria.cs`. Mantiene `SGV.Contracts` como leaf (verificado: `SGV.Contracts.csproj` solo referencia `Microsoft.IdentityModel.Tokens 8.23.0`). Cada uno de los seis `*Error` records (`HabilidadError`, `CargoError`, `PuestoError`, `UnidadOrganizativaError`, `CargoSkillError`, `UsuarioError`) y los cinco `*DeleteResult` ganan `Categoria: ErrorCategoria`. Los enums `*ErrorType` vigentes se marcan `[Obsolete]` durante el ciclo del change y se eliminan al archivar.
 
 ### Reglas invariantes
 

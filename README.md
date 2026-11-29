@@ -16,15 +16,15 @@ token a la API vía `ApiBearerTokenHandler`.
 
 | Capa | Tecnología |
 |---|---|
-| Runtime | .NET 10 (`net10.0`), SDK `10.0.300`, C# 14 |
+| Runtime | .NET 10 (`net10.0`), SDK `10.0.404`, C# 14 |
 | Web API | ASP.NET Core + Swashbuckle |
 | Web Shell | ASP.NET Core Razor Pages + Inspinia |
-| Persistencia | EF Core 9 + Pomelo MySQL 9.0.0 (MySQL 8 / MariaDB) |
+| Persistencia | EF Core 9.0.23 + Pomelo MySQL 9.0.0 (MySQL 8 / MariaDB) |
 | Identidad | ASP.NET Core Identity con clave string, vinculado 1:1 a `Personas` |
 | Validación | FluentValidation |
 | Auth tokens | JWT bearer (API) + Refresh tokens con **family tracking** |
 | Frontend assets | Bun + Gulp + Google Charts OrgChart |
-| Testing | xUnit 2.9.2 + `[MySqlFact]` (skip limpio sin MySQL local) |
+| Testing | xUnit 2.9.3 + `[MySqlFact]` (skip limpio sin MySQL local) |
 | CI | GitHub Actions contra MySQL 8 (`mysql:8.0`) |
 
 ---
@@ -63,7 +63,7 @@ vigentes y `AGENTS.md` para convenciones del repositorio.
 ```
 SGV/
 ├── SGV.slnx                              # solución
-├── global.json                            # fija SDK 10.0.300
+├── global.json                            # fija SDK 10.0.404
 ├── AGENTS.md                              # guía del repo (en español)
 ├── docs/
 │   ├── decisiones-implementacion.md      # decisiones técnicas vigentes
@@ -90,7 +90,7 @@ SGV/
 
 ### Prerrequisitos
 
-- **.NET SDK 10.0.300** (fijado en `global.json`; usar `rollForward: latestMajor`).
+- **.NET SDK 10.0.404** (fijado en `global.json`; usar `rollForward: latestMajor`).
 - **Bun ≥ 1.3.14** (solo si vas a tocar assets frontend).
 - **MySQL 8.x** (recomendado) o **MariaDB 10.11+** corriendo localmente.
   - Si tenés `root` sin password en `localhost:3306`, los tests `[MySqlFact]`
