@@ -606,6 +606,7 @@ Cada artefacto debe aportar información útil al proceso.
 - No realices refactorizaciones no solicitadas.
 - No aumentes el alcance de una tarea sin una razón técnica necesaria.
 - Si durante la implementación descubrís que el alcance o riesgo es mayor que el inicialmente estimado, elevá el nivel de proceso.
+- Guardá en engram (memoria persistente) los hallazgos importantes de la sesión: decisiones técnicas, bugs corregidos, gotchas del entorno y preferencias del usuario. Usá la herramienta `mem_save` del servidor MCP `engram` o, si no está disponible, la CLI `engram save <titulo> <contenido> --type <tipo> --project sgv`.
 - Skills del proyecto disponibles en `.agents/skills/`:
   - `database-designer`
   - `dotnet-best-practices`
