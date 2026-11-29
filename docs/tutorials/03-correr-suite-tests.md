@@ -50,7 +50,7 @@ dotnet test SGV.slnx --collect:"XPlat Code Coverage"
 
 **Verificación:** cada proyecto produce un archivo `coverage.cobertura.xml`
 bajo `tests/SGV.Tests/TestResults/<guid>/`. La métrica se acumula por
-assembly, no por línea de código (formato XPlat de coverlet 6.0.2).
+assembly, no por línea de código (formato XPlat de coverlet 10.1.1).
 
 Para producir un reporte HTML legible:
 
@@ -129,7 +129,7 @@ dotnet test SGV.slnx --filter "DisplayName~Deberia_reactivar_cuando_esta_elimina
 omite el resto. Útil para iterar sin esperar la suite completa.
 
 > ⚠️ A verificar: la sintaxis de `--filter` cambió entre xUnit v2 y v3.
-> Este repo usa xUnit 2.9.2, así que la forma correcta es
+> Este repo usa xUnit 2.9.3, así que la forma correcta es
 > `FullyQualifiedName~SGV.Tests.X` (contains) y los operadores `=`, `!=`,
 > `~`, `!~`. Para booleanos múltiples: `DisplayName~foo|FullyQualifiedName~bar`.
 

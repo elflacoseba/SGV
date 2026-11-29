@@ -27,6 +27,7 @@ Cronología de las migraciones EF Core aplicadas por `SgvDbContext`. Cada migrac
 | `20260813120000` | `FixEstadoVacanteEnSeleccionEncoding` | Corrige encoding del nombre "En Selección" en la fila seed. | UpdateData del nombre. |
 | `20260816203122` | `AddTriggerAntiCiclosUnidadesOrganizativas` | Crea `trg_UnidadesOrganizativas_BeforeInsert_Ciclo` y `trg_UnidadesOrganizativas_BeforeUpdate_Ciclo` que rechazan cualquier cambio que forme un ciclo transitivo en la jerarquía activa (CTE recursiva con `depth < 32`). Cualquier ciclo emite `SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CicloJerarquico'`, que la capa de aplicación traduce a `409` vía `MySqlConstraintViolationDetector` (error code 1644). | Sin nuevas tablas; dos triggers `BEFORE INSERT/UPDATE`. |
 | `20260819223914` | `AddRefreshTokens` | Crea la tabla `RefreshTokens` con `UserId` (FK `AspNetUsers`, Cascade), `FamilyId` (Guid), `TokenHash` (varchar(64) SHA-256 hex), `CreatedAt`/`ExpiresAt`/`LastUsedAt` (`datetime(6)`) y `ReplacedById` (Guid?, puntero lógico sin FK self-referencing). Índices: `IX_RefreshTokens_TokenHash UNIQUE`, `IX_RefreshTokens_UserId`, `IX_RefreshTokens_FamilyId`, `IX_RefreshTokens_ReplacedById`. | Nueva tabla. La desviación respecto al FK self-referencing en `ReplacedById` está documentada en `RefreshTokenConfiguracion.cs` (PR1b). |
+| `20261129141850` | `EnforceActiveVacanteOccupancy` | Agrega `ActiveVacanteIdUnique` (columna generada STORED) e índice UNIQUE `IX_Ocupaciones_VacanteIdUnique` para impedir más de una ocupación activa por vacante sin impedir las históricas. | Migración correctiva de la defensa anti doble cobertura (D-4). |
 
 ## Conteo y categorías
 
@@ -36,9 +37,9 @@ Cronología de las migraciones EF Core aplicadas por `SgvDbContext`. Cada migrac
 | Modificadoras de columnas | 4 (`CambiarTipoUnidadATablaTipoUnidadOrganizativa`, `CambiarNivelStringANivelId`, `ConvertirTipoAsignacionAEnumYActualizarUnicidad`, `FixActivePuestoIdUniqueType`) |
 | Identity-related | 3 (`VincularIdentityUsuariosAPersonas`, `AddSoftDeleteToAspNetUsers`, `DropSoftDeleteFromAspNetUsers`) |
 | Catálogos nuevos | 2 (`TipoDocumentoCatalogoYPersonaFk`, `AddCategoriaHabilidadCatalog`) |
-| Índices / constraints | 4 (`AddPersonasNumeroDocumentoIndex`, `AddActivePuestoIdUniqueToVacantes`, `IndiceAuditoriaCorrelationIdOccurredAt`, `AddTriggerAntiCiclosUnidadesOrganizativas`) |
+| Índices / constraints | 5 (`AddPersonasNumeroDocumentoIndex`, `AddActivePuestoIdUniqueToVacantes`, `IndiceAuditoriaCorrelationIdOccurredAt`, `AddTriggerAntiCiclosUnidadesOrganizativas`, `EnforceActiveVacanteOccupancy`) |
 | Seeds / resiembras | 3 (`AgregarDatosSemillaBase`, `MariaDbStoredColumnsAndCollation`, `SemillaTipoUnidadOrganizativaAmpliada`, `AddEstadoVacanteFlags`, `FixEstadoVacanteEnSeleccionEncoding`) |
-| Vacantes / ocupaciones | 2 (`AddVacanteIdToOcupaciones`, `AddRefreshTokens` cubre refresh) |
+| Vacantes / ocupaciones | 3 (`AddVacanteIdToOcupaciones`, `EnforceActiveVacanteOccupancy`, `AddRefreshTokens` cubre refresh) |
 | Refresh tokens | 1 (`AddRefreshTokens`) |
 
 > Las categorías no son mutuamente excluyentes; algunas migraciones combinan seed + ajuste de tipo (`MariaDbStoredColumnsAndCollation`).

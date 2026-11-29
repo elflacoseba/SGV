@@ -26,6 +26,17 @@ public sealed class SmtpEmailSender : IEmailSender<SgvIdentityUser>
     private readonly ILogger<SmtpEmailSender> _logger;
 
     /// <summary>
+    /// Upper bound, in seconds, for each network operation of the SMTP
+    /// conversation (connect, AUTH and send).
+    /// </summary>
+    /// <remarks>
+    /// MailKit defaults to 120 seconds. Against an unreachable or misconfigured
+    /// relay that keeps the HTTP request hanging long enough to look like a
+    /// frozen API, so the transport is capped well below that.
+    /// </remarks>
+    private const int SmtpTimeoutSeconds = 30;
+
+    /// <summary>
     /// Builds the password reset link embedded in the recovery email.
     /// Public and static so callers (and tests) can compose the link
     /// without booting the SMTP stack.
@@ -50,6 +61,39 @@ public sealed class SmtpEmailSender : IEmailSender<SgvIdentityUser>
         var encodedToken = Uri.EscapeDataString(token);
 
         return $"{normalizedBase}/auth/reset-password?userId={encodedUserId}&token={encodedToken}";
+    }
+
+    /// <summary>
+    /// Maps the SMTP transport settings to the MailKit socket option.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Port 465 is the implicit-TLS (SMTPS) port: the TLS handshake runs
+    /// right after the TCP connect and before the server greeting, so the
+    /// client MUST negotiate it on connect. Opening 465 in plaintext makes
+    /// the relay drop the socket without ever answering, which surfaces as
+    /// <see cref="MailKit.Net.Smtp.SmtpProtocolException"/> ("The SMTP server
+    /// has unexpectedly disconnected") once the connection times out.
+    /// </para>
+    /// <para>
+    /// Every other port (587 submission, 25 relay) speaks plaintext first
+    /// and upgrades with STARTTLS after the <c>220</c> greeting, so there
+    /// <see cref="SmtpOptions.EnableSsl"/> selects between a mandatory and an
+    /// opportunistic upgrade.
+    /// </para>
+    /// </remarks>
+    public static SecureSocketOptions ResolveSecureSocketOptions(SmtpOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.Port == 465)
+        {
+            return SecureSocketOptions.SslOnConnect;
+        }
+
+        return options.EnableSsl
+            ? SecureSocketOptions.StartTls
+            : SecureSocketOptions.StartTlsWhenAvailable;
     }
 
     public SmtpEmailSender(
@@ -148,24 +192,42 @@ public sealed class SmtpEmailSender : IEmailSender<SgvIdentityUser>
         message.Subject = subject;
         message.Body = new TextPart(TextFormat.Html) { Text = htmlMessage };
 
-        using var client = new MailKit.Net.Smtp.SmtpClient();
-        var socketOption = options.EnableSsl
-            ? SecureSocketOptions.StartTls
-            : SecureSocketOptions.StartTlsWhenAvailable;
-        await client.ConnectAsync(options.Host, options.Port, socketOption).ConfigureAwait(false);
-
-        if (!string.IsNullOrEmpty(options.UserName))
+        using var client = new MailKit.Net.Smtp.SmtpClient
         {
-            await client.AuthenticateAsync(options.UserName, options.Password).ConfigureAwait(false);
-        }
+            Timeout = SmtpTimeoutSeconds * 1000
+        };
 
         try
         {
+            await client
+                .ConnectAsync(options.Host, options.Port, ResolveSecureSocketOptions(options))
+                .ConfigureAwait(false);
+
+            if (!string.IsNullOrEmpty(options.UserName))
+            {
+                await client.AuthenticateAsync(options.UserName, options.Password).ConfigureAwait(false);
+            }
+
             await client.SendAsync(message).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new EmailDeliveryException(
+                $"SMTP delivery to '{email}' failed: {ex.Message}",
+                ex);
         }
         finally
         {
-            await client.DisconnectAsync(quit: true).ConfigureAwait(false);
+            try
+            {
+                await client.DisconnectAsync(quit: true).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // Best-effort cleanup: the socket may already be broken and
+                // this failure must never mask the delivery outcome.
+                _logger.LogDebug(ex, "SMTP disconnect failed for {Recipient}.", email);
+            }
         }
     }
 }

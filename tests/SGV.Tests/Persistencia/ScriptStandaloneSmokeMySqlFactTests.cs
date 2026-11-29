@@ -11,11 +11,9 @@ namespace SGV.Tests.Persistencia;
 /// Ejecuta el archivo completo contra una base MySQL efímera
 /// (creada y destruida por el propio test) y verifica:
 ///   1. La aplicación del script no lanza excepciones.
-///   2. <c>__EFMigrationsHistory</c> registra exactamente las 17
-///      migraciones que <c>dotnet ef migrations list</c> detecta
-///      (excluye <c>20260730000000_SemillaTipoUnidadOrganizativaAmpliada</c>
-///      que no tiene Designer.cs — limitación documentada del script,
-///      no afecta el EF runtime que usa DatosSemilla.HasData).
+///   2. <c>__EFMigrationsHistory</c> registra las 22 migraciones incluidas
+///      en el script (20 detectables por EF y 2 documentadas/manuales),
+///      incluida la migración correctiva más reciente.
 ///   3. End-state post-D7: <c>IsDeleted</c> / <c>ActiveUserNameUnique</c> /
 ///      <c>ActivePersonaIdUnique</c> no existen y
 ///      <c>IX_AspNetUsers_PersonaId</c> es UNIQUE.
@@ -41,7 +39,7 @@ namespace SGV.Tests.Persistencia;
 public sealed class ScriptStandaloneSmokeMySqlFactTests : IAsyncLifetime
 {
     private const string ScriptRelativePath = "../../../../../docs/migracion-inicial-sgv.sql";
-    private const int ExpectedMigrationCount = 17;
+    private const int ExpectedMigrationCount = 22;
     private const string DefaultDatabasePrefix = "sgv_263_smoke";
 
     private readonly List<string> _createdDatabases = new();
@@ -84,7 +82,7 @@ public sealed class ScriptStandaloneSmokeMySqlFactTests : IAsyncLifetime
     }
 
     [MySqlFact]
-    public async Task Script_ApplyOnCleanDatabase_RegistersAllDetectedMigrations()
+    public async Task Script_ApplyOnCleanDatabase_RegistersAllScriptMigrations()
     {
         var dbName = BuildUniqueDbName(DefaultDatabasePrefix);
         _createdDatabases.Add(dbName);
@@ -123,6 +121,7 @@ public sealed class ScriptStandaloneSmokeMySqlFactTests : IAsyncLifetime
         Assert.Contains("20260614183103_InicialSgvo", appliedMigrationIds);
         Assert.Contains("20260716120000_DropSoftDeleteFromAspNetUsers", appliedMigrationIds);
         Assert.Contains("20260805000000_AddEstadoVacanteFlags", appliedMigrationIds);
+        Assert.Contains("20261129141850_EnforceActiveVacanteOccupancy", appliedMigrationIds);
 
         // 3) Verificar end-state post-D7 (renombrado y unique).
         await using (var verify = new MySqlConnection(connBuilder.ConnectionString))
@@ -307,12 +306,18 @@ public sealed class ScriptStandaloneSmokeMySqlFactTests : IAsyncLifetime
     {
         // Resolver `mysql` desde PATH para no hardcodear la ruta.
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        var executableNames = OperatingSystem.IsWindows()
+            ? new[] { "mysql.exe", "mysql" }
+            : new[] { "mysql" };
         foreach (var dir in pathEnv.Split(Path.PathSeparator))
         {
-            var candidate = Path.Combine(dir, "mysql");
-            if (File.Exists(candidate))
+            foreach (var executableName in executableNames)
             {
-                return candidate;
+                var candidate = Path.Combine(dir, executableName);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
         }
         // Fallback: rutas estándar Homebrew / Linux.

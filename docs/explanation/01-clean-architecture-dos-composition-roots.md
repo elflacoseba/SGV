@@ -93,7 +93,7 @@ una sola fuente de verdad sin HTTP. Se descartó porque:
   la opción.
 - El `ProjectReference` directo arrastra transitive dependencies. Hoy
   `SGV.Web` arrastra `Microsoft.AspNetCore.Authentication.JwtBearer` vía
-  `System.IdentityModel.Tokens.Jwt 8.14.0`, pero nada de EF Core ni
+  `System.IdentityModel.Tokens.Jwt 8.23.0`, pero nada de EF Core ni
   Pomelo. Si la API sumara `StackExchange.Redis`, el shell no pagaría el
   costo de compilación.
 

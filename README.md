@@ -43,15 +43,15 @@ requisitos del runner de CI) en
 
 | Capa | Tecnología |
 |---|---|
-| Runtime | .NET 10 (`net10.0`), SDK `10.0.300`, C# 14 |
+| Runtime | .NET 10 (`net10.0`), SDK `10.0.404`, C# 14 |
 | Web API | ASP.NET Core + Swashbuckle |
 | Web Shell | ASP.NET Core Razor Pages + Inspinia |
-| Persistencia | EF Core 9 + Pomelo MySQL 9.0.0 (MySQL 8 / MariaDB) |
+| Persistencia | EF Core 9.0.23 + Pomelo MySQL 9.0.0 (MySQL 8 / MariaDB) |
 | Identidad | ASP.NET Core Identity con clave string, vinculado 1:1 a `Personas` |
 | Validación | FluentValidation |
 | Auth tokens | JWT bearer (API) + Refresh tokens con **family tracking** |
 | Frontend assets | Bun + Gulp + Google Charts OrgChart |
-| Testing | xUnit 2.9.2 + `[MySqlFact]` (skip limpio sin MySQL local) |
+| Testing | xUnit 2.9.3 + `[MySqlFact]` (skip limpio sin MySQL local) |
 | CI | Forgejo Actions (principal) + GitHub Actions (respaldo) contra MySQL 8 (`mysql:8.0`) |
 
 ---
@@ -90,7 +90,7 @@ vigentes y `AGENTS.md` para convenciones del repositorio.
 ```
 SGV/
 ├── SGV.slnx                              # solución
-├── global.json                            # fija SDK 10.0.300
+├── global.json                            # fija SDK 10.0.404
 ├── AGENTS.md                              # guía del repo (en español)
 ├── .forgejo/workflows/ci.yml              # CI principal (Forgejo Actions)
 ├── .github/workflows/ci.yml               # CI de respaldo (GitHub Actions)
@@ -106,7 +106,7 @@ SGV/
 ├── src/
 │   ├── SGV.Dominio/
 │   ├── SGV.Aplicacion/
-│   ├── SGV.Infraestructura/Persistencia/Migraciones/  # 21 migraciones EF
+│   ├── SGV.Infraestructura/Persistencia/Migraciones/  # 22 migraciones EF
 │   ├── SGV.Contracts/
 │   ├── SGV.Api/
 │   └── SGV.Web/
@@ -119,7 +119,7 @@ SGV/
 
 ### Prerrequisitos
 
-- **.NET SDK 10.0.300** (fijado en `global.json`; usar `rollForward: latestMajor`).
+- **.NET SDK 10.0.404** (fijado en `global.json`; usar `rollForward: latestMajor`).
 - **Bun ≥ 1.3.14** (solo si vas a tocar assets frontend).
 - **MySQL 8.x** (recomendado) o **MariaDB 10.11+** corriendo localmente.
   - Si tenés `root` sin password en `localhost:3306`, los tests `[MySqlFact]`
@@ -163,10 +163,12 @@ dotnet user-secrets set "ConnectionStrings:SgvDatabase" \
 >
 > Alternativa por variable de entorno: `ConnectionStrings__SgvDatabase`.
 
-> El `appsettings.Development.json` de `SGV.Api` trae un placeholder
-> (`DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-...`) y un ServerVersion `8.4.11` como
-> ayuda de primer arranque. **Nunca** lo uses en producción. Reemplazá
-> `Jwt:SigningKey` con `user-secrets` antes de cualquier uso real.
+> `src/SGV.Api/appsettings.json` está versionado en git como **referencia**:
+> documenta todas las claves de configuración de la API (qué significa cada una y
+> cuál es su valor por defecto) pero **no contiene valores**. Si preferís trabajar
+> con archivo, copialo a `src/SGV.Api/appsettings.Development.json` — que es
+> **local y no está versionado** — y completalo con tus valores de desarrollo.
+> **Nunca** commitees valores reales (ni en `appsettings.json` ni en el archivo local).
 
 ### 4. Crear la base de datos local
 
@@ -181,7 +183,7 @@ mysql -uroot -p sgv < docs/migracion-inicial-sgv.sql
 ### 5. Levantar la solución
 
 ```bash
-# API en https://localhost:7160 (ver appsettings.Development.json)
+# API en https://localhost:7160 (ver src/SGV.Api/appsettings.json)
 dotnet run --project src/SGV.Api
 
 # Web shell en https://localhost:7298 (en otra terminal)
@@ -252,12 +254,12 @@ Convenciones del repo:
 
 | Motor | Script | Notas |
 |---|---|---|
-| **MySQL 8.x** (recomendado) | `docs/migracion-inicial-sgv.sql` | Idempotente. Cubre las 21 migraciones EF Core. Aplica con `--idempotent`. |
+| **MySQL 8.x** (recomendado) | `docs/migracion-inicial-sgv.sql` | Idempotente. Cubre las 22 migraciones EF Core. Aplica con `--idempotent`. |
 | **MariaDB 10.11+** | `docs/migracion-inicial-sgv-mariadb.sql` | Lineal (no idempotente). Aplicar **una sola vez** sobre DB vacía. Usa collation `utf8mb4_unicode_ci` y columnas generadas `STORED` (MariaDB no soporta `VIRTUAL` indexadas con `UNIQUE`). |
 
 Ambos scripts:
 
-- Crean la tabla `__EFMigrationsHistory` y aplican las 21 migraciones.
+- Crean la tabla `__EFMigrationsHistory` y aplican las 22 migraciones.
 - Insertan los **datos semilla** de los catálogos inmutables
   (`AspNetRoles`, `NivelesHabilidad`, `EstadosVacante`, `EstadosPostulacion`,
   `NivelesCargo`, `Cargos`, `Habilidades`, `CategoriasHabilidad`,

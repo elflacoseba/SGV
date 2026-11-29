@@ -590,7 +590,7 @@ abiertos en código ni en docs:
 
 ## Integración Continua
 
-El pipeline está activo y corre en cada PR y push a `develop`/`main` sobre un servicio `mysql:8.0` real: `bun ci` + `bun audit --audit-level=high` + `bun run build`, verificación de `bun.lock`/`wwwroot` commiteados (`git diff --exit-code -- bun.lock wwwroot`), `dotnet restore` + `dotnet build --configuration Release` y `dotnet test` contra `sgv_test` con el secret `JWT_SIGNING_KEY`. El mismo servicio MySQL se puede levantar local con Docker para que los `[MySqlFact]` no se skipeen (ver `H-02-07`).
+El pipeline está activo y corre en cada PR y push a `develop`/`main` sobre un servicio `mysql:8.0` real: `bun ci` + `bun audit --audit-level=high` + `bun run build`, verificación de `bun.lock`/`wwwroot` commiteados (`git diff --exit-code -- bun.lock wwwroot`), `dotnet restore` + `dotnet build --configuration Release` y `dotnet test` contra `sgv_test` con el secret `JWT_SIGNING_KEY`. El mismo servicio MySQL se puede levantar local con Docker para que los `[MySqlFact]` no se skipeen (ver `H-02-07`). Localmente la validación se hace con `dotnet test SGV.slnx`; los tests `[MySqlFact]` se skipean automáticamente cuando no hay conexión MySQL disponible.
 
 Existen dos copias equivalentes del pipeline:
 
@@ -603,11 +603,35 @@ El workflow de Forgejo es el pipeline principal porque Forgejo es el origen can�
 
 ## SDK y Target Framework
 
-Los proyectos apuntan a `net10.0` (.NET 10). El archivo `global.json` fija el SDK en `10.0.300` con roll-forward `latestMajor` para permitir compatibilidad con versiones posteriores del SDK 10.x.
+Los proyectos apuntan a `net10.0` (.NET 10). El archivo `global.json` fija el SDK en `10.0.404` con roll-forward `latestMajor` para permitir compatibilidad con versiones posteriores del SDK 10.x.
 
 ## Proveedor de Base de Datos
 
-Se utiliza Pomelo Entity Framework Core 9.x como proveedor único para MySQL 8. Los paquetes `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Pomelo.EntityFrameworkCore.MySql` permanecen en versiones 9.x porque Pomelo 9 depende de EF Core relational `>= 9.0.0 && < 9.0.999`. SQL Server no se soporta como proveedor activo.
+Se utiliza Pomelo Entity Framework Core 9.x como proveedor único para MySQL 8. Los paquetes `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Pomelo.EntityFrameworkCore.MySql` permanecen en versiones 9.x porque Pomelo 9 depende de EF Core relational `>= 9.0.0 && < 9.0.999`; la versión concreta en uso es **EF Core 9.0.23** (último parche de la serie 9). SQL Server no se soporta como proveedor activo.
+
+## Política de actualización de dependencias
+
+Vigente desde la rama `chore/update-dependencies`. Reglas para mantener el árbol de paquetes sano sin romper las decisiones técnicas ya tomadas:
+
+### Congelamiento de EF Core en la línea 9.x
+
+Pomelo.EntityFrameworkCore.MySql 9.0.0 declara dependencia de `Microsoft.EntityFrameworkCore.Relational >= 9.0.0 && < 9.0.999`. Por eso EF Core queda en **9.0.23** hasta que exista un Pomelo 10.x compatible con EF Core 11. El salto a EF Core 11 exige primero el salto de Pomelo y no se fuerza mientras tanto.
+
+### Pins explícitos de paquetes transitivos con advisories
+
+`MySqlConnector 2.6.2` se declara de forma explícita en `SGV.Infraestructura.csproj` (aunque Pomelo lo referencia transitivamente) para corregir `GHSA-473q-m89c-ghf8` (NU1902) sin depender de la resolución transitiva. Regla general: todo advisory transitivo de severidad alta o crítica se corrige con un pin explícito en el `.csproj` del proyecto que lo consume.
+
+### Paquetes frontend: `overrides` como mecanismo de corrección
+
+`src/SGV.Web/package.json` mantiene un bloque `overrides` para fijar versiones seguras de dependencias transitivas (`micromatch`, `postcss`, `ws`, `nanoid`, `brace-expansion`, etc.). El orden de preferencia es: **primero eliminar la cadena vulnerable** (quitando del `package.json` los plugins que el `gulpfile.js` no usa) y solo, si la cadena es necesaria, recurrir a un `override` que fije la versión parcheada.
+
+### Sustitución de `pixrem` por `postcss-pixrem`
+
+`pixrem@5.0.0` dependía de `postcss@^7` (dos advisories altos) y usaba la API `postcss.plugin()` de PostCSS 7. Se sustituye por `postcss-pixrem@6.0.6`, fork mantenido compatible con PostCSS 8, sin dependencia de `postcss` y con salida CSS **byte-a-byte idéntica** verificada sobre los assets del proyecto. `gulp-sourcemaps` y `gulp-autoprefixer` se eliminaron del `package.json` porque el `gulpfile.js` no los usa y arrastraban `css@3` y `autoprefixer@9` (→ `postcss@7`).
+
+### Auditoría de dependencias frontend en CI
+
+`bun audit --audit-level=high` corre en CI y debe terminar sin vulnerabilidades altas. El pipeline de assets (`bun run build`) debe ser determinista: el CI verifica `git diff --exit-code -- bun.lock wwwroot` para detectar assets desactualizados.
 
 ## Dualidad de paths: MySQL local (EF Core) + MariaDB producción (script SQL standalone)
 
@@ -799,11 +823,13 @@ migraciones.
 - `tests/SGV.Tests/Persistencia/ScriptStandaloneSmokeMySqlFactTests.cs`
   (2 tests `[MySqlFact]`): ejecuta `docs/migracion-inicial-sgv.sql`
   completo contra una DB MySQL efímera (creada y destruida por el
-  test), verifica que las 17 migraciones quedan registradas en
-  `__EFMigrationsHistory` y que el end-state post-D7 es correcto
+  test), verifica que las 22 migraciones incluidas en el script quedan
+  registradas en `__EFMigrationsHistory` y que el end-state post-D7 es correcto
   (`IsDeleted`/`ActiveUserNameUnique`/`ActivePersonaIdUnique`
   eliminados, `IX_AspNetUsers_PersonaId` UNIQUE, FK RESTRICT).
-  El segundo test verifica idempotencia aplicando el script dos veces.
+  El segundo test verifica idempotencia aplicando el script dos veces,
+  incluidos los triggers anti-ciclos que se recrean fuera de los wrappers
+  de procedimientos (MySQL no permite crear triggers dentro de rutinas).
   La password se inyecta vía `ProcessStartInfo.Environment["MYSQL_PWD"]`
   y el script se alimenta por stdin — la password no aparece en
   `argv` ni en `ps`.
@@ -921,9 +947,9 @@ El chequeo del runtime no aborta al `Build()` si falta `Connection Timeout`: la 
 
 - **CI** (`mysql:8.0` service en `.github/workflows/ci.yml`): exporta `ConnectionStrings__SgvDatabase` como variable de entorno del job. ASP.NET Core convierte `__` en `:` para `IConfiguration`.
 - **Local dev**: cada developer debe generar su propia connection string con `dotnet user-secrets set "ConnectionStrings:SgvDatabase" "<su conexión>" --project src/SGV.Api`. El factory de tests cae a un default seguro (`localhost:3306;Database=sgv_test;User=root;Password=`) para que la suite corra sin setup cuando MySQL está disponible; si MySQL no responde, los `[MySqlFact]` se omiten limpio.
-- **Producción / staging**: secret manager del orquestador (AWS Secrets Manager, GCP Secret Manager, Azure Key Vault) inyectado como env var al arranque del pod. **Nunca commitear** la connection string productiva a git. Los archivos `appsettings*.json` versionados no contienen connection strings reales; solo config no sensible (logging, Swagger, origins, placeholder JWT dev).
+- **Producción / staging**: secret manager del orquestador (AWS Secrets Manager, GCP Secret Manager, Azure Key Vault) inyectado como env var al arranque del pod. **Nunca commitear** la connection string productiva a git. `src/SGV.Api/appsettings.json` está versionado como **plantilla de referencia** y no contiene ningún valor (claves obligatorias declaradas vacías, opcionales comentadas con su default); el `appsettings.Development.json` de la API es local y **no** se versiona.
 
-> El placeholder JWT dev (`DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-0000000000000000`) presente en `src/SGV.Api/appsettings.Development.json` y `src/SGV.Web/appsettings.Development.json` es **solo** para development local. **NO DEBE** aparecer como valor productivo en ningún ambiente. Detectarlo en una review es trivial con `grep "DEV-PLACEHOLDER" config.json` o equivalente en el repositorio de configuración del orquestador.
+> El placeholder JWT dev (`DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-0000000000000000`) presente en `src/SGV.Web/appsettings.Development.json` (versionado) y en el `src/SGV.Api/appsettings.Development.json` local (**no versionado**) es **solo** para development local. **NO DEBE** aparecer como valor productivo en ningún ambiente. Detectarlo en una review es trivial con `grep "DEV-PLACEHOLDER" config.json` o equivalente en el repositorio de configuración del orquestador.
 
 ### Migraciones
 
@@ -975,7 +1001,7 @@ Los catálogos mutables (CRUD vía API) NO usan este mapa: generan IDs con `Guid
 
 `JwtOptions.SigningKey` cumple el mismo principio fail-loud que `SgvDbContextFactory`: no hay default embebido. Si la sección `Jwt:SigningKey` falta, está vacía, contiene solo whitespace o mide menos de 32 bytes UTF-8, el host **no arranca** y `Program.cs` propaga un `Microsoft.Extensions.Options.OptionsValidationException` con el mensaje `Jwt:SigningKey must be configured and ≥32 UTF-8 bytes`. Este contrato se valida en `WebApplicationFactory<TEntryPoint>.CreateClient()` vía `ValidateOnStart`, así que cualquier arranque — development, CI o producción — cae en el mismo fail-loud. Aplica tanto a `SGV.Api` como a `SGV.Web`: la API firma/valida bearer tokens y la Web valida firma, issuer, audience y lifetime antes de convertir el JWT en principal de cookie.
 
-**Dev local.** `src/SGV.Api/appsettings.Development.json` y `src/SGV.Web/appsettings.Development.json` proveen el mismo placeholder pinned (≥32 bytes UTF-8, sufijo `DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-0000000000000000`) para que `dotnet run` funcione sin setup adicional y ambos hosts acepten el mismo contrato JWT. Para pruebas locales con tokens propios, cada developer debe generar una clave aleatoria propia y persistirla en ambos proyectos con:
+**Dev local.** `src/SGV.Api/appsettings.Development.json` (local, **no versionado**: se crea copiando la plantilla `src/SGV.Api/appsettings.json`) y `src/SGV.Web/appsettings.Development.json` (versionado) proveen el mismo placeholder pinned (≥32 bytes UTF-8, sufijo `DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-0000000000000000`) para que `dotnet run` funcione sin setup adicional y ambos hosts acepten el mismo contrato JWT. Para pruebas locales con tokens propios, cada developer debe generar una clave aleatoria propia y persistirla en ambos proyectos con:
 
 ```bash
 dotnet user-secrets set "Jwt:SigningKey" "<random ≥32 bytes ASCII>" --project src/SGV.Api
@@ -989,7 +1015,7 @@ dotnet user-secrets set "Jwt:SigningKey" "<random ≥32 bytes ASCII>" --project 
 1. Variable de entorno `Jwt__SigningKey` (ASP.NET Core convierte `__` en `:` para `IConfiguration`).
 2. Secret manager del proveedor (AWS Secrets Manager, GCP Secret Manager, Azure Key Vault, etc.) inyectado como env var al arranque del pod.
 
-**Operación del secreto en GitHub Actions.** El job de tests exporta `Jwt__SigningKey` desde `secrets.JWT_SIGNING_KEY` (defense-in-depth: aunque el placeholder dev cubre el caso normal, este export garantiza que la suite no dependa de él). El valor es un secreto dedicado (≥32 bytes), independiente del placeholder dev, y se rota manualmente. Para crearlo o rotarlo:
+**Operación del secreto en GitHub Actions.** El job de tests exporta `Jwt__SigningKey` desde `secrets.JWT_SIGNING_KEY` (es la única fuente del secreto para la suite: el `appsettings.Development.json` de la API es local y no está versionado, así que CI no puede depender de él; el export también cubre `ConnectionStrings__SgvDatabase` y el trio `Smtp__*` que la API valida al arrancar). El valor es un secreto dedicado (≥32 bytes), independiente del placeholder dev, y se rota manualmente. Para crearlo o rotarlo:
 
 ```bash
 openssl rand -base64 48
@@ -1140,7 +1166,7 @@ AllowedOrigins__1=https://admin.example.com
 
 > **Importante**: los origins se matchean literales, sin slash final. Si configurás `https://app.example.com/`, el middleware CORS rechaza los requests reales. La regla es: protocolo + host + puerto opcional, sin path.
 
-**Archivo `appsettings.json`** (alternativa para deploys con config-as-code):
+**Archivo `appsettings.json`** (alternativa para deploys con config-as-code — archivo desplegado en el ambiente; el `src/SGV.Api/appsettings.json` del repo es solo la plantilla de referencia sin valores):
 
 ```json
 {
@@ -1321,7 +1347,7 @@ dotnet test SGV.slnx --no-build --filter "FullyQualifiedName~Ocupaciones"
 
 ### Decisión
 
-Una sola taxonomía `ErrorCategoria` definida como `enum` append-only en `src/SGV.Contracts/Comun/ErrorCategoria.cs`. Mantiene `SGV.Contracts` como leaf (verificado: `SGV.Contracts.csproj` solo referencia `Microsoft.IdentityModel.Tokens 8.14.0`). Cada uno de los seis `*Error` records (`HabilidadError`, `CargoError`, `PuestoError`, `UnidadOrganizativaError`, `CargoSkillError`, `UsuarioError`) y los cinco `*DeleteResult` ganan `Categoria: ErrorCategoria`. Los enums `*ErrorType` vigentes se marcan `[Obsolete]` durante el ciclo del change y se eliminan al archivar.
+Una sola taxonomía `ErrorCategoria` definida como `enum` append-only en `src/SGV.Contracts/Comun/ErrorCategoria.cs`. Mantiene `SGV.Contracts` como leaf (verificado: `SGV.Contracts.csproj` solo referencia `Microsoft.IdentityModel.Tokens 8.23.0`). Cada uno de los seis `*Error` records (`HabilidadError`, `CargoError`, `PuestoError`, `UnidadOrganizativaError`, `CargoSkillError`, `UsuarioError`) y los cinco `*DeleteResult` ganan `Categoria: ErrorCategoria`. Los enums `*ErrorType` vigentes se marcan `[Obsolete]` durante el ciclo del change y se eliminan al archivar.
 
 ### Reglas invariantes
 

@@ -67,4 +67,12 @@ jobs:
         env:
           ConnectionStrings__SgvDatabase: Server=127.0.0.1;Port=3306;Database=sgv_test;User=root;Password=sgv_test_pwd;Allow User Variables=True;Default Command Timeout=60
           Jwt__SigningKey: ${{ secrets.JWT_SIGNING_KEY }}
+          # El archivo src/SGV.Api/appsettings.Development.json es local y NO está
+          # versionado (ver src/SGV.Api/appsettings.json como plantilla de referencia),
+          # así que el entorno de tests inyecta por variable de entorno las claves
+          # obligatorias que la API valida al arrancar (fail-loud).
+          Smtp__Mode: Logger
+          Smtp__FromAddress: no-reply@sgv.local
+          Smtp__FromName: SGV
+          Smtp__WebBaseUrl: http://localhost:5266
         run: dotnet test --no-build --configuration Release --verbosity normal

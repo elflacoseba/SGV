@@ -1,3 +1,4 @@
+using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,8 +11,9 @@ namespace SGV.Tests.Infraestructura;
 
 /// <summary>
 /// Tests for <see cref="SmtpEmailSender"/> and its public link builder.
-/// Two surfaces are covered: the URL-encoded link format mandated by
-/// the password reset spec, and the Logger transport that drops the
+/// Three surfaces are covered: the URL-encoded link format mandated by
+/// the password reset spec, the mapping from transport settings to the
+/// MailKit socket option, and the Logger transport that drops the
 /// message into <see cref="ILogger{TCategoryName}"/> instead of opening
 /// a real SMTP connection.
 /// </summary>
@@ -43,6 +45,23 @@ public sealed class SmtpEmailSenderTests
         Assert.Equal(
             "https://sgv.example.com/auth/reset-password?userId=u-1&token=plain-token",
             link);
+    }
+
+    [Theory]
+    [InlineData(465, true, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, false, SecureSocketOptions.SslOnConnect)]
+    [InlineData(587, true, SecureSocketOptions.StartTls)]
+    [InlineData(25, true, SecureSocketOptions.StartTls)]
+    [InlineData(587, false, SecureSocketOptions.StartTlsWhenAvailable)]
+    [InlineData(25, false, SecureSocketOptions.StartTlsWhenAvailable)]
+    public void ResolveSecureSocketOptions_MapsPortAndSslFlagToMailKitOption(
+        int port,
+        bool enableSsl,
+        SecureSocketOptions expected)
+    {
+        var options = new SmtpOptions { Port = port, EnableSsl = enableSsl };
+
+        Assert.Equal(expected, SmtpEmailSender.ResolveSecureSocketOptions(options));
     }
 
     [Fact]

@@ -66,9 +66,24 @@ public sealed class PasswordResetService(
         var resetLink = BuildRecoveryLink(user.Id, token);
         var body = BuildRecoveryBody(resetLink);
 
-        await emailSender
-            .SendPasswordResetLinkAsync(user, resetLink, body)
-            .ConfigureAwait(false);
+        try
+        {
+            await emailSender
+                .SendPasswordResetLinkAsync(user, resetLink, body)
+                .ConfigureAwait(false);
+        }
+        catch (EmailDeliveryException ex)
+        {
+            // Anti-enumeration: the caller MUST collapse the failure into the
+            // same masked response, otherwise a broken relay would double as
+            // an oracle for which accounts exist. The operator still sees the
+            // real cause in the log.
+            logger.LogError(
+                ex,
+                "Password recovery email could not be dispatched for userId={UserId}.",
+                user.Id);
+            return PasswordResetOutcome.Success;
+        }
 
         logger.LogInformation(
             "Password recovery email dispatched for userId={UserId}.",
