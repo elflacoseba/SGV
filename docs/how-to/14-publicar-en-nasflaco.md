@@ -61,7 +61,7 @@ docker inspect mysql --format '{{range .Config.Env}}{{println .}}{{end}}' | grep
 
 # Editar /opt/sgv/.env (modo 600) y completar:
 #   SGV_DB_CONNECTION_STRING=Server=192.168.0.216;Port=3306;Database=sgv;User=mysqlUser;Password=<la de arriba>;
-#   SGV_WEB_ORIGIN=https://app.sgv.elflacoseba.online
+#   SGV_WEB_ORIGIN=https://sgv-app.elflacoseba.online
 #   SGV_SMTP_FROM_ADDRESS=no-reply@elflacoseba.online
 ```
 
@@ -96,10 +96,25 @@ El propietario crea en el dashboard de Cloudflare los *public hostnames* del tú
 
 | Hostname | Servicio | Origen |
 |---|---|---|
-| `api.sgv.elflacoseba.online` | API | `http://192.168.0.216:8081` |
-| `app.sgv.elflacoseba.online` | Shell web | `http://192.168.0.216:8082` |
+| `sgv-api.elflacoseba.online` | API | `http://192.168.0.216:8081` |
+| `sgv-app.elflacoseba.online` | Shell web | `http://192.168.0.216:8082` |
 
 Los túneles están gestionados en remoto (por token): la configuración del ingress **no** se modifica desde el NAS.
+
+> **El hostname debe tener un solo label antes de la zona.** La zona
+> `elflacoseba.online` es un *full setup* y su Universal SSL cubre sólo el
+> apex y los subdominios de primer nivel. Un hostname de segundo nivel
+> (`app.sgv.elflacoseba.online`) no recibe certificado y Cloudflare rechaza
+> el handshake con *TLS alert 40* antes de llegar al túnel: la app queda
+> inalcanzable aunque esté `healthy`. Diagnóstico completo en
+> `NASFLACO/SGV/docs/superpowers/evidence/task-6-diagnostico-tls-app-sgv.md`.
+
+El origen público del shell web se declara en **una sola variable** del `.env`
+del NAS (`SGV_WEB_ORIGIN`), que gobierna a la vez el CORS de la API
+(`AllowedOrigins__0`) y los links de recuperación de contraseña
+(`Smtp:WebBaseUrl`). Al cambiar de hostname hay que actualizarla y recrear
+los contenedores (`docker compose up -d`): un `restart` no alcanza, porque
+las variables de entorno no se releen.
 
 ---
 
@@ -134,6 +149,7 @@ docker exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "use sgv; s
 4. **Sin reverse proxy configurado el login falla**: la Web emite `Location: http://…` y las cookies `Secure` (sesión y antiforgery) no viajan en ese salto. Además, el rate limiting por IP de la API colapsa a un bucket global. Ver `docs/decisiones-implementacion.md` § Reverse proxy.
 5. **El `.env` no se regenera** en los despliegues: cambiar la clave JWT invalidaría todas las sesiones.
 6. **Docker en el NAS usa DNAT**: el contenedor ve la IP real del cliente, por eso la lista de confianza del reverse proxy puede ser exacta.
+7. **Un hostname de segundo nivel no tiene certificado**: si el public hostname del túnel tiene tres labels (`app.sgv.elflacoseba.online`), el Universal SSL de la zona no lo cubre y el error aparece como un fallo de TLS en el navegador, no como un 502 del túnel. Lo decisivo: el túnel no registra ninguna petición de ese hostname (el TLS muere en el edge).
 
 ---
 

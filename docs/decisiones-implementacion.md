@@ -1243,6 +1243,20 @@ Por variable de entorno: `ReverseProxy__Enabled`, `ReverseProxy__KnownProxies__0
 
 `app.UseHsts()` ya está activo en `src/SGV.Web/Program.cs` para cualquier ambiente distinto de `Development`. El default de 30 días es suficiente para nuestros deployments internos; si en el futuro se sube a `max-age=31536000`, ese cambio requiere un SDD separado.
 
+### Los hostnames públicos tienen un solo label antes de la zona
+
+**Estado**: aplicado en el despliegue de NASFLACO (2026-11-29): `sgv-app.elflacoseba.online` y `sgv-api.elflacoseba.online`.
+
+**Por qué**: la zona `elflacoseba.online` está en Cloudflare como *full setup* (NS `michelle.ns.cloudflare.com` / `osmar.ns.cloudflare.com`). En *full setup*, el Universal SSL cubre el apex y los subdominios de **primer nivel**: el certificado que se emite tiene SAN `ellfacoseba.online` y `*.elflacoseba.online`. Un hostname de **segundo** nivel (`app.sgv.elflacoseba.online`) queda fuera de esa cobertura y **Cloudflare no emite certificado**: el edge responde `TLS alert 40` (handshake failure) antes de que la petición llegue al túnel.
+
+**Cómo se manifiesta**: como un **error de TLS en el navegador**, no como un 502 ni como un error de la aplicación. Los contenedores están `healthy`, los health checks dan 200 y el ingress del túnel tiene la entrada correcta — pero el túnel **no registra ninguna petición** de ese hostname, porque el handshake muere en el edge. Sin ese dato, el diagnóstico empieza por la app y se pierde.
+
+**Decisión**: los hostnames públicos de SGV llevan **un solo label** antes de la zona. Alternativas descartadas: Total TLS (requiere plan Business o superior), Advanced Certificate Manager (add-on de pago) y delegar `sgv.elflacoseba.online` como zona propia (NS delegation; el wildcard de la zona hija cubriría, pero agrega un nivel de configuración).
+
+**Consecuencia operativa**: el origen público del shell web es **una sola variable**, `SGV_WEB_ORIGIN`, que gobierna el CORS de la API (`AllowedOrigins__0`) y los links de recuperación de contraseña (`Smtp:WebBaseUrl`). Cambiarla exige **recrear** los contenedores (`docker compose up -d`): un `restart` no relee las variables de entorno. Las cookies de sesión y antiforgery son *host-only* (sin atributo `domain=`), así que un cambio de hostname no invalida las sesiones.
+
+Detalle de la evidencia: `NASFLACO/SGV/docs/superpowers/evidence/task-6-diagnostico-tls-app-sgv.md`.
+
 ## Política de paralelismo en la suite de tests
 
 La suite `SGV.Tests` usa `xunit.runner.json` con `parallelizeTestCollections: true` y `maxParallelThreads: 4` para limitar la competencia entre colecciones de tests que comparten instancias de `WebApplicationFactory`.
