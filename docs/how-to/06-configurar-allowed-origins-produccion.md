@@ -111,7 +111,7 @@ export AllowedOrigins__0="https://staging.sgv.example.com"
 ## Referencias
 
 - `src/SGV.Api/Program.cs` (líneas 386-416) — `AddCors` + `InvalidOperationException`.
-- `src/SGV.Api/appsettings.Development.json` — `AllowedOrigins` dev con dos entradas localhost.
+- `src/SGV.Api/appsettings.json` — sección `AllowedOrigins` documentada (plantilla de referencia, sin valores).
 - `../tutorials/01-levantar-sistema-local.md` — CORS permisivo en Development.
 - [R-03-05](../reference/05-configuracion-opciones-secretos.md) —
   Referencia de la sección `AllowedOrigins` y demás opciones de CORS.

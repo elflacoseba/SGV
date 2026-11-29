@@ -134,10 +134,12 @@ dotnet user-secrets set "ConnectionStrings:SgvDatabase" \
 >
 > Alternativa por variable de entorno: `ConnectionStrings__SgvDatabase`.
 
-> El `appsettings.Development.json` de `SGV.Api` trae un placeholder
-> (`DEV-PLACEHOLDER-DO-NOT-USE-IN-PROD-...`) y un ServerVersion `8.4.11` como
-> ayuda de primer arranque. **Nunca** lo uses en producción. Reemplazá
-> `Jwt:SigningKey` con `user-secrets` antes de cualquier uso real.
+> `src/SGV.Api/appsettings.json` está versionado en git como **referencia**:
+> documenta todas las claves de configuración de la API (qué significa cada una y
+> cuál es su valor por defecto) pero **no contiene valores**. Si preferís trabajar
+> con archivo, copialo a `src/SGV.Api/appsettings.Development.json` — que es
+> **local y no está versionado** — y completalo con tus valores de desarrollo.
+> **Nunca** commitees valores reales (ni en `appsettings.json` ni en el archivo local).
 
 ### 4. Crear la base de datos local
 
@@ -152,7 +154,7 @@ mysql -uroot -p sgv < docs/migracion-inicial-sgv.sql
 ### 5. Levantar la solución
 
 ```bash
-# API en https://localhost:7160 (ver appsettings.Development.json)
+# API en https://localhost:7160 (ver src/SGV.Api/appsettings.json)
 dotnet run --project src/SGV.Api
 
 # Web shell en https://localhost:7298 (en otra terminal)

@@ -123,13 +123,13 @@ Equivalentes en variables de entorno: `AllowedOrigins__0`, `AllowedOrigins__1`, 
 
 | Archivo | Comportamiento |
 | --- | --- |
-| `appsettings.json` | Defaults compartidos (committeado) |
-| `appsettings.Development.json` | Override en Development (committeado; `Jwt:SigningKey` placeholder sólo para arrancar) |
+| `appsettings.json` (`SGV.Api`) | Plantilla de referencia **versionada**: documenta todas las claves que lee la API (qué significa cada una y cuál es su default) **sin valores**. Las claves obligatorias se declaran con valor vacío —el host falla loud si el entorno no las provee— y las opcionales aparecen comentadas |
+| `appsettings.Development.json` (`SGV.Api`) | Override en Development. **NO está versionado** (ver `.gitignore`): es un archivo local de cada developer. Puede crearse copiando `appsettings.json` y completando los valores |
 | `appsettings.{Environment}.json` | Override por ambiente |
 | `appsettings.Local.json` | Opcional, ignorado por `.gitignore` para secretos locales |
 | Variables de entorno | Mayor precedencia que `appsettings.json` |
 
-`SGV.Api/appsettings.Development.json` contiene un placeholder `Jwt:SigningKey` con un string corto para arrancar el host; **no** es apto para producción. Reemplazar con `dotnet user-secrets` (`dotnet user-secrets set "Jwt:SigningKey" "..." --project src/SGV.Api`).
+`SGV.Api/appsettings.json` es la plantilla de referencia versionada: **no** contiene valores reales (ni connection string, ni clave JWT, ni credenciales de SMTP). Para desarrollo local, copiala a `src/SGV.Api/appsettings.Development.json` (no versionado) o usá `dotnet user-secrets` (`dotnet user-secrets set "Jwt:SigningKey" "..." --project src/SGV.Api`). En CI los valores llegan por variables de entorno (`Jwt__SigningKey`, `ConnectionStrings__SgvDatabase`, `Smtp__*`).
 
 ## `xunit.runner.json` (tests)
 

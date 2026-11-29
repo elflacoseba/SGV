@@ -380,7 +380,8 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - Clave JWT (obligatoria): `dotnet user-secrets set "Jwt:SigningKey" "<random ≥32 bytes>" --project src/SGV.Api`.
 - Connection string de MySQL (obligatoria): `dotnet user-secrets set "ConnectionStrings:SgvDatabase" "<server=...;database=sgv;user=...;password=...;>" --project src/SGV.Api`.
 - Si no querés tocar `secrets.json`, podés setear `ConnectionStrings__SgvDatabase` como variable de entorno.
-- El placeholder dev en `src/SGV.Api/appsettings.Development.json` (commiteado como ayuda de primer arranque) sirve solo para desarrollo local; **NO es apto para producción**. Reemplazá su `Jwt:SigningKey` con `dotnet user-secrets` antes de cualquier uso real.
+- El placeholder dev en `src/SGV.Api/appsettings.Development.json` (archivo **local, no versionado**: se crea copiando la plantilla `src/SGV.Api/appsettings.json`) sirve solo para desarrollo local; **NO es apto para producción**. Reemplazá su `Jwt:SigningKey` con `dotnet user-secrets` antes de cualquier uso real.
+- `src/SGV.Api/appsettings.json` está versionado como **plantilla de referencia**: documenta todas las claves de configuración de la API y sus defaults, **sin valores**. Las claves obligatorias se declaran con valor vacío (el host falla loud si el entorno no las provee) y las opcionales aparecen comentadas.
 - Las claves con `:` en user-secrets deben tipearse SIN espacios.
 - **Sí hay GitHub CI** (`.github/workflows/ci.yml`). Se ejecuta en PRs y pushes a `develop`/`main`, levanta un servicio `mysql:8.0`, compila y testea con MySQL real (`[MySqlFact]`), requiere el secret `JWT_SIGNING_KEY` y verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`). Localmente los tests `[MySqlFact]` se skipean solos cuando no hay conexión; corré toda la suite con `dotnet test SGV.slnx` cuando la tarea requiera validación completa.
 
