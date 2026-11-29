@@ -2693,7 +2693,7 @@ textarea.form-control-lg {
 .form-floating > .form-control-plaintext::placeholder {
   color: transparent;
 }
-.form-floating > .form-control:not(:-moz-placeholder), .form-floating > .form-control-plaintext:not(:-moz-placeholder) {
+.form-floating > .form-control:focus, .form-floating > .form-control:not(:-moz-placeholder), .form-floating > .form-control-plaintext:focus, .form-floating > .form-control-plaintext:not(:-moz-placeholder) {
   padding-top: 26px;
   padding-top: 1.625rem;
   padding-bottom: 10px;
@@ -2722,7 +2722,7 @@ textarea.form-control-lg {
   padding-inline-start: 12px;
   padding-inline-start: 0.75rem;
 }
-.form-floating > .form-control:not(:-moz-placeholder) ~ label {
+.form-floating > .form-control:focus ~ label, .form-floating > .form-control:not(:-moz-placeholder) ~ label, .form-floating > .form-control-plaintext ~ label, .form-floating > .form-select ~ label {
   transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem);
 }
 .form-floating > .form-control:focus ~ label,
@@ -2734,7 +2734,7 @@ textarea.form-control-lg {
 .form-floating > .form-control:-webkit-autofill ~ label {
   transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem);
 }
-.form-floating > textarea:not(:-moz-placeholder) ~ label::after {
+.form-floating > textarea:focus ~ label::after, .form-floating > textarea:not(:-moz-placeholder) ~ label::after {
   position: absolute;
   inset: 16px 6px;
   inset: 1rem 0.375rem;

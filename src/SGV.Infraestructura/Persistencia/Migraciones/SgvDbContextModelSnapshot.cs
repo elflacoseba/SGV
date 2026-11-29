@@ -17,7 +17,7 @@ namespace SGV.Infraestructura.Persistencia.Migraciones
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
@@ -1056,6 +1056,13 @@ namespace SGV.Infraestructura.Persistencia.Migraciones
                         .HasComputedColumnSql("CASE WHEN `FechaFin` IS NULL AND `IsDeleted` = 0 THEN `PuestoId` ELSE NULL END", true)
                         .UseCollation("ascii_general_ci");
 
+                    b.Property<string>("ActiveVacanteIdUnique")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)")
+                        .HasComputedColumnSql("CASE WHEN `FechaFin` IS NULL AND `IsDeleted` = 0 AND `VacanteId` IS NOT NULL THEN `VacanteId` ELSE NULL END", true)
+                        .UseCollation("ascii_general_ci");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -1109,6 +1116,10 @@ namespace SGV.Infraestructura.Persistencia.Migraciones
 
                     b.HasIndex("ActivePuestoIdUnique")
                         .IsUnique();
+
+                    b.HasIndex("ActiveVacanteIdUnique")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Ocupaciones_VacanteIdUnique");
 
                     b.HasIndex("IsDeleted");
 

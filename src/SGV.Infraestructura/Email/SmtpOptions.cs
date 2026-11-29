@@ -39,7 +39,14 @@ public sealed class SmtpOptions : IValidatableObject
     /// <summary>SMTP server TCP port. Common values: 25, 465, 587.</summary>
     public int Port { get; set; } = 25;
 
-    /// <summary>Whether to negotiate TLS/SSL on connect (MailKit SecureSocketOptions).</summary>
+    /// <summary>
+    /// Whether to require TLS on the ports that negotiate it (STARTTLS).
+    /// </summary>
+    /// <remarks>
+    /// Ignored on port 465: that port is implicit TLS (SMTPS) by definition,
+    /// so the handshake is always performed on connect. See
+    /// <see cref="SmtpEmailSender.ResolveSecureSocketOptions"/>.
+    /// </remarks>
     public bool EnableSsl { get; set; }
 
     /// <summary>Optional username for SMTP AUTH. Empty means anonymous relay.</summary>

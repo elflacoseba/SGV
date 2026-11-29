@@ -37,13 +37,22 @@ public sealed class OcupacionConfiguracion : IEntityTypeConfiguration<OcupacionE
             .HasForeignKey(e => e.VacanteId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Índice no único de soporte para joins (e.g. listado de Ocupaciones
-        // por VacanteId). No se impone UNIQUE porque una Vacante puede
-        // tener múltiples Ocupaciones derivadas (reapertura de Puesto vía
-        // finalizar Ocupacion previa) y los NULL múltiples permitidos por
-        // MySQL ya cubren Ocupaciones históricas.
         builder.HasIndex(e => e.VacanteId)
             .HasDatabaseName("IX_Ocupaciones_VacanteId");
+
+        // MySQL does not support filtered indexes. A generated nullable
+        // column enforces at most one active occupation per vacancy while
+        // allowing multiple historical occupations after a vacancy is reopened.
+        builder.Property<string?>("ActiveVacanteIdUnique")
+            .HasMaxLength(36)
+            .UseCollation("ascii_general_ci")
+            .HasComputedColumnSql(
+                "CASE WHEN `FechaFin` IS NULL AND `IsDeleted` = 0 AND `VacanteId` IS NOT NULL THEN `VacanteId` ELSE NULL END",
+                stored: true)
+            .IsRequired(false);
+        builder.HasIndex("ActiveVacanteIdUnique")
+            .IsUnique()
+            .HasDatabaseName("IX_Ocupaciones_VacanteIdUnique");
 
         // MySQL does not support filtered indexes. Use generated columns that
         // are NULL when the ocupacion is not active (ended or soft-deleted) so

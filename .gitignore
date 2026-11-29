@@ -38,6 +38,12 @@ artifacts/
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 
+# Configuración local de la API (NO versionada).
+# El archivo de referencia versionado es src/SGV.Api/appsettings.json (plantilla sin valores).
+# appsettings.Development.json queda solo en la máquina local: puede contener
+# placeholders y, en otros entornos, valores reales de desarrollo.
+src/SGV.Api/appsettings.Development.json
+
 # Test results
 TestResults/
 

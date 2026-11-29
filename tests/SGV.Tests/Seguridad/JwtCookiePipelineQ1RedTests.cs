@@ -117,7 +117,7 @@ public sealed class JwtCookiePipelineQ1RedTests
             builder.UseSetting("Jwt:SigningKey", "Q1-PIPELINE-PROBE-MIN-32-BYTES!!!");
             builder.UseSetting("Jwt:Issuer", "sgv-api");
             builder.UseSetting("Jwt:Audience", "sgv-clients");
-            builder.UseSetting("ApiBaseUrl", "http://localhost:5000");
+            builder.UseSetting("SgvApi:BaseUrl", "http://localhost:5000");
         }
     }
 }

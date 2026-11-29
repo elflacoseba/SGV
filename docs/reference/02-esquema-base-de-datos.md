@@ -197,9 +197,10 @@ Referencia estructural del esquema MySQL 8 gestionado por `SgvDbContext` (`src/S
 | Auditoría | — | estándar |
 | `ActivePuestoIdUnique` (shadow) | `string?` (36) STORED, collation `ascii_general_ci` | `CASE WHEN FechaFin IS NULL AND IsDeleted = 0 THEN PuestoId ELSE NULL END`; UNIQUE |
 | `ActivePersonaPuestoUnique` (shadow) | `string?` (100) STORED | `CONCAT(PersonaId, ':', PuestoId)`; UNIQUE |
+| `ActiveVacanteIdUnique` (shadow) | `string?` (36) STORED, collation `ascii_general_ci` | `CASE WHEN FechaFin IS NULL AND IsDeleted = 0 AND VacanteId IS NOT NULL THEN VacanteId ELSE NULL END`; UNIQUE (`IX_Ocupaciones_VacanteIdUnique`) |
 
 **Check**: `CK_Ocupaciones_Fechas` (`FechaFin IS NULL OR FechaFin >= FechaInicio`).
-**Índices**: `IX_Ocupaciones_VacanteId`, `IX_Ocupaciones_PuestoId_FechaInicio_FechaFin`, `IX_Ocupaciones_PersonaId_FechaInicio_FechaFin`, UNIQUE sobre las dos columnas generadas.
+**Índices**: `IX_Ocupaciones_VacanteId`, `IX_Ocupaciones_PuestoId_FechaInicio_FechaFin`, `IX_Ocupaciones_PersonaId_FechaInicio_FechaFin`, UNIQUE sobre las tres columnas generadas.
 
 ## Vacantes
 

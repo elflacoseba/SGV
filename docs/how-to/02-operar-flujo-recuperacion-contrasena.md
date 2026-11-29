@@ -6,7 +6,7 @@ El usuario perdió la contraseña y necesita entrar de nuevo. El ciclo recorre `
 
 ## Prerrequisitos
 
-- `SGV.Api` levantado con `Smtp:Mode=Logger` y `Smtp:WebBaseUrl=http://localhost:5266` (defaults de `src/SGV.Api/appsettings.Development.json`).
+- `SGV.Api` levantado con `Smtp:Mode=Logger` y `Smtp:WebBaseUrl=http://localhost:5266` (default del código y de la plantilla de referencia `src/SGV.Api/appsettings.json`; se ajusta en `appsettings.Development.json` local, user-secrets o variables de entorno).
 - `SGV.Web` levantado en el puerto 5266.
 - Email del usuario existente en `AspNetUsers`.
 
@@ -82,7 +82,7 @@ En el navegador, abrí <http://localhost:5266/auth/sign-in> e ingresá el `UserN
 
 - **El log no muestra ningún `SMTP (Logger mode)`**: `Smtp:Mode` no quedó en `Logger` o el usuario no se encontró (anti-enumeration: el servicio loggea `Password recovery requested for unknown identifier` en vez de emitir el email).
 - **HTTP 429 en forgot-password**: política `ForgotPassword` agotada. Esperá 15 min o reiniciá la API para resetear la cuota en memoria (no persiste).
-- **Token rechazado inmediatamente**: el `WebBaseUrl` configurado al emitir difiere del esperado por la URL; revisá `Smtp:WebBaseUrl` en `appsettings.Development.json` (debe ser la URL absoluta de la Web).
+- **Token rechazado inmediatamente**: el `WebBaseUrl` configurado al emitir difiere del esperado por la URL; revisá `Smtp:WebBaseUrl` en la configuración local de la API (`appsettings.Development.json`, user-secrets o variable de entorno `Smtp__WebBaseUrl`; debe ser la URL absoluta de la Web).
 - **HTTP 400 con `{"mensaje":"El enlace de restablecimiento no es válido o ya expiró."}` tras reset válido**: el `SecurityStamp` del usuario ya rotó (otra operación). Generá un nuevo forgot-password.
 
 ---

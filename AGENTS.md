@@ -405,7 +405,8 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - Clave JWT (obligatoria): `dotnet user-secrets set "Jwt:SigningKey" "<random ≥32 bytes>" --project src/SGV.Api`.
 - Connection string de MySQL (obligatoria): `dotnet user-secrets set "ConnectionStrings:SgvDatabase" "<server=...;database=sgv;user=...;password=...;>" --project src/SGV.Api`.
 - Si no querés tocar `secrets.json`, podés setear `ConnectionStrings__SgvDatabase` como variable de entorno.
-- El placeholder dev en `src/SGV.Api/appsettings.Development.json` (commiteado como ayuda de primer arranque) sirve solo para desarrollo local; **NO es apto para producción**. Reemplazá su `Jwt:SigningKey` con `dotnet user-secrets` antes de cualquier uso real.
+- El placeholder dev en `src/SGV.Api/appsettings.Development.json` (archivo **local, no versionado**: se crea copiando la plantilla `src/SGV.Api/appsettings.json`) sirve solo para desarrollo local; **NO es apto para producción**. Reemplazá su `Jwt:SigningKey` con `dotnet user-secrets` antes de cualquier uso real.
+- `src/SGV.Api/appsettings.json` está versionado como **plantilla de referencia**: documenta todas las claves de configuración de la API y sus defaults, **sin valores**. Las claves obligatorias se declaran con valor vacío (el host falla loud si el entorno no las provee) y las opcionales aparecen comentadas.
 - Las claves con `:` en user-secrets deben tipearse SIN espacios.
 - **Sí hay CI** (`.forgejo/workflows/ci.yml` en Forgejo Actions — principal — y `.github/workflows/ci.yml` en GitHub Actions — respaldo). Se ejecuta en PRs y pushes a `develop`/`main`, levanta un servicio `mysql:8.0`, compila y testea con MySQL real (`[MySqlFact]`), requiere el secret `JWT_SIGNING_KEY` y verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`). La instancia Forgejo todavía no tiene `act_runner` registrado, así que hoy el pipeline se ejecuta en la réplica de GitHub. Localmente los tests `[MySqlFact]` se skipean solos cuando no hay conexión; corré toda la suite con `dotnet test SGV.slnx` cuando la tarea requiera validación completa.
 
@@ -414,7 +415,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 ## Estructura del Proyecto y Organización
 
 - `SGV.slnx`: solución principal del repositorio.
-- `global.json`: fija SDK `10.0.300`.
+- `global.json`: fija SDK `10.0.404`.
 - `src/SGV.Dominio/`: entidades, value objects y reglas de negocio.
 - `src/SGV.Aplicacion/`: casos de uso, contratos (interfaces) de servicios, validaciones y servicios. Solo depende de `SGV.Dominio` y `SGV.Contracts`.
 - `src/SGV.Contracts/`: **wire-types compartidos** entre `SGV.Api` y `SGV.Web` (records/DTOs de request/response/result + constantes). Es una **leaf** del grafo.
@@ -439,7 +440,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 
 ## Stack Técnico y Restricciones
 
-- .NET 10 (`net10.0`) con SDK `10.0.300`.
+- .NET 10 (`net10.0`) con SDK `10.0.404`.
 - C# 14, nullable enabled e implicit usings enabled.
 - Clean Architecture: `Dominio -> Aplicacion -> Infraestructura`, con `Api` como composition root.
 - ASP.NET Core API + Swagger (`Swashbuckle.AspNetCore`).
@@ -452,7 +453,7 @@ Antes del primer `dotnet run` de `SGV.Api`, configurá los secretos locales con 
 - FluentValidation en capa de aplicación.
 - Bun + Gulp para assets del frontend.
 - Google Charts OrgChart para la vista de organigrama.
-- xUnit 2.9.2 + `Microsoft.NET.Test.Sdk` + `coverlet.collector`.
+- xUnit 2.9.3 + `Microsoft.NET.Test.Sdk 18.12.0` + `coverlet.collector 10.1.1`.
 
 ---
 
@@ -608,7 +609,9 @@ Cada artefacto debe aportar información útil al proceso.
 
 ## Confirmaciones y Solicitudes de Cambio
 
-- Usá conventional commits breves, por ejemplo `feat: add ocupaciones query service` o `fix: separate db update exception handling`.
+- Usá conventional commits breves, con el mensaje **en español**. Los términos técnicos, nombres de tipos, APIs, rutas, comandos y jerga de la industria pueden permanecer en inglés cuando sea lo natural.
+- El tipo y el alcance de conventional commits van en inglés (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`); el asunto y el cuerpo se redactan en español.
+- Ejemplos: `feat(vacantes): agregar endpoint para cubrir una vacante` o `fix(ocupaciones): impedir ocupaciones activas duplicadas por vacante`.
 - Nunca agregues `Co-Authored-By` ni atribución a IA.
 
 ---
@@ -632,6 +635,7 @@ Cada artefacto debe aportar información útil al proceso.
 - No realices refactorizaciones no solicitadas.
 - No aumentes el alcance de una tarea sin una razón técnica necesaria.
 - Si durante la implementación descubrís que el alcance o riesgo es mayor que el inicialmente estimado, elevá el nivel de proceso.
+- Guardá en engram (memoria persistente) los hallazgos importantes de la sesión: decisiones técnicas, bugs corregidos, gotchas del entorno y preferencias del usuario. Usá la herramienta `mem_save` del servidor MCP `engram` (pasando siempre `project: sgv` explícito) o, si no está disponible, la CLI `engram save <titulo> <contenido> --type <tipo> --project sgv`.
 - Skills del proyecto disponibles en `.agents/skills/`:
   - `database-designer`
   - `dotnet-best-practices`
