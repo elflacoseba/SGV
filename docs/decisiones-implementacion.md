@@ -1,5 +1,85 @@
 # Decisiones de Implementación
 
+## Alojamiento del repositorio: Forgejo principal con réplica a GitHub
+
+> Fecha: 2026-11-28. Ramas: `chore/forgejo-primary` (Forgejo `develop` → `develop`).
+> Procedimiento operativo: `docs/how-to/13-trabajar-contra-forgejo.md`.
+
+### Contexto y problema
+
+El repositorio nació en GitHub (`https://github.com/elflacoseba/SGV`, público,
+branch por defecto `develop`) y todo el flujo —issues, PRs, releases, CI y
+remotes locales— quedó atado a esa plataforma. La intención es que **Forgejo
+sea el lugar de trabajo principal** y que **GitHub quede únicamente como
+respaldo (backup)**, sin dejar de perder el historial ya publicado en GitHub
+ni los links históricos a issues/PRs que quedaron en la documentación.
+
+### D-HOST-01 - Forgejo es el origen canónico y `origin` local
+
+El repo `elflacoseba/SGV` se crea en la instancia
+`https://forgejo.elflacoseba.online` con las ramas `develop` y `main` (y los
+tags vigentes) replicadas desde el working copy local. El remote `origin` del
+working copy pasa a apuntar a Forgejo y `develop` trackea `origin/develop`.
+
+Consecuencia práctica: todo `push`, PR, issue, milestone y release se hace
+contra Forgejo. El remote `github` se conserva (como `github`, no como
+`origin`) para push manual de emergencia y verificación de integridad.
+
+### D-HOST-02 - La réplica a GitHub es un *push mirror* de Forgejo, no un remote de trabajo
+
+La réplica se implementa con la funcionalidad **push mirror** de Forgejo
+(`POST /api/v1/repos/elflacoseba/SGV/push_mirrors`) apuntando a
+`https://github.com/elflacoseba/SGV.git`, autenticado con un PAT de GitHub de
+scope `repo`. Configuración: `interval: 1h`, `sync_on_commit: true`.
+
+Se eligió push mirror (Forgejo → GitHub) y no pull mirror (GitHub → Forgejo)
+porque el sentido del flujo debe seguir siendo "el origen empuja al
+respaldo": un pull mirror volvería a GitHub la fuente de verdad y podría
+revertir commits ya mergeados en Forgejo. Tampoco se usa un segundo remote
+local con `git push --all github` manual, porque queda desactualizado en
+cuanto alguien mergea en Forgejo.
+
+**Alcance real del mirror:** replica refs (branches y tags). **No** replica
+issues, PRs, reviews, milestones, releases, wiki ni adjuntos. Esos datos
+existen únicamente en Forgejo y son el principal argumento para no tratar a
+GitHub como un segundo origen.
+
+### D-HOST-03 - Visibilidad pública en ambos, por paridad con el estado previo
+
+El repo en GitHub era público. El repo en Forgejo se crea **público** para
+mantener paridad de exposición: no se cambia nada respecto de quién puede
+leer el código, y así la réplica 1:1 no altera la superficie pública del
+proyecto. (La alternativa —Forgejo privado con réplica a GitHub público— no
+aportaba nada: el push mirror seguiría publicando cada commit.)
+
+### D-HOST-04 - CI duplicado: Forgejo Actions como pipeline principal
+
+`.forgejo/workflows/ci.yml` es una copia funcional de
+`.github/workflows/ci.yml` (mismo job, mismo servicio `mysql:8.0`, mismo secret
+`JWT_SIGNING_KEY`) y queda como **pipeline principal**. El workflow de GitHub
+se conserva como **respaldo**.
+
+Motivo de la duplicación temporal: la instancia Forgejo **no tiene ningún
+`act_runner` registrado** (verificado sobre la API de runners de los repos de
+la instancia), por lo que un workflow en `.forgejo/workflows/` no se ejecutaría
+hasta registrar un runner. Duplicar evita dejar el proyecto sin CI durante la
+transición, y ambos pipelines se mantienen idénticos para que la migración sea
+un cambio de plataforma y no de comportamiento. Cuando exista el runner, el
+workflow de GitHub puede eliminarse en un cambio aparte.
+
+### D-HOST-05 - Issues, PRs y releases se gestionan en Forgejo
+
+El tracker operativo pasa a ser Forgejo. Las referencias históricas a
+`https://github.com/elflacoseba/SGV/issues/N` y `/pull/N` que quedaron
+registradas en `docs/`, en `openspec/changes/archive/` y en el código se
+conservan tal cual: son enlaces a un historial ya publicado y reescribirlos no
+aporta valor. Los links **nuevos** deben apuntar a Forgejo.
+
+> ⚠️ A verificar: los issues y PRs históricos de GitHub **no** se migraron a
+> Forgejo (la API de push mirror no cubre ese tipo de objetos). Si se quiere
+> preservar el tracker completo en el origen principal, hay que migrarlos a
+> mano.
+
 ## Módulo transversal de Auditoría — capa de lectura (issue `implementa-modulo-auditorias`)
 
 > Change: `implementa-modulo-auditorias`. Artefactos SDD completos en
@@ -510,7 +590,16 @@ abiertos en código ni en docs:
 
 ## Integración Continua
 
-El repositorio **usa GitHub CI** en `.github/workflows/ci.yml`, que se dispara en pull requests y pushes a `develop`/`main`. El workflow levanta un servicio `mysql:8.0`, ejecuta `bun audit --audit-level=high`, `bun run build`, verifica que `bun.lock` y `wwwroot` estén commiteados al día (`git diff --exit-code`) y corre `dotnet test` con `ConnectionStrings__SgvDatabase` y `Jwt__SigningKey` provistas por secrets, de modo que los tests `[MySqlFact]` se ejecutan contra MySQL real. Localmente la validación se hace con `dotnet test SGV.slnx`; los tests `[MySqlFact]` se skipean automáticamente cuando no hay conexión MySQL disponible.
+El pipeline está activo y corre en cada PR y push a `develop`/`main` sobre un servicio `mysql:8.0` real: `bun ci` + `bun audit --audit-level=high` + `bun run build`, verificación de `bun.lock`/`wwwroot` commiteados (`git diff --exit-code -- bun.lock wwwroot`), `dotnet restore` + `dotnet build --configuration Release` y `dotnet test` contra `sgv_test` con el secret `JWT_SIGNING_KEY`. El mismo servicio MySQL se puede levantar local con Docker para que los `[MySqlFact]` no se skipeen (ver `H-02-07`). Localmente la validación se hace con `dotnet test SGV.slnx`; los tests `[MySqlFact]` se skipean automáticamente cuando no hay conexión MySQL disponible.
+
+Existen dos copias equivalentes del pipeline:
+
+| Archivo | Plataforma | Rol |
+|---|---|---|
+| `.forgejo/workflows/ci.yml` | Forgejo Actions | **Principal** |
+| `.github/workflows/ci.yml` | GitHub Actions | Respaldo (corre sobre la réplica) |
+
+El workflow de Forgejo es el pipeline principal porque Forgejo es el origen canónico del repositorio (ver *Alojamiento del repositorio: Forgejo principal con réplica a GitHub*). **La instancia Forgejo todavía no tiene un `act_runner` registrado**, por lo que el workflow de Forgejo no se ejecuta hasta registrarlo; hasta entonces el pipeline corre en la réplica de GitHub. El registro del runner y del secret `JWT_SIGNING_KEY` en Forgejo están documentados en `H-02-13`.
 
 ## SDK y Target Framework
 
