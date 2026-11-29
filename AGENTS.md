@@ -581,7 +581,9 @@ Cada artefacto debe aportar información útil al proceso.
 
 ## Confirmaciones y Solicitudes de Cambio
 
-- Usá conventional commits breves, por ejemplo `feat: add ocupaciones query service` o `fix: separate db update exception handling`.
+- Usá conventional commits breves, con el mensaje **en español**. Los términos técnicos, nombres de tipos, APIs, rutas, comandos y jerga de la industria pueden permanecer en inglés cuando sea lo natural.
+- El tipo y el alcance de conventional commits van en inglés (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`); el asunto y el cuerpo se redactan en español.
+- Ejemplos: `feat(vacantes): agregar endpoint para cubrir una vacante` o `fix(ocupaciones): impedir ocupaciones activas duplicadas por vacante`.
 - Nunca agregues `Co-Authored-By` ni atribución a IA.
 
 ---
