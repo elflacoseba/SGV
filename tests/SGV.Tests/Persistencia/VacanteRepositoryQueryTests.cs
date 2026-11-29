@@ -66,7 +66,7 @@ public sealed class VacanteRepositoryQueryTests
             var query = new VacanteListQuery(
                 Page: 1,
                 PageSize: 20,
-                Search: null,
+                Search: "VAC-SEG-VAC-",
                 Sort: null,
                 Segmento: VacanteSegmentoListado.Abiertas);
 

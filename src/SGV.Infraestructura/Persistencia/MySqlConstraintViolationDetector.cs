@@ -45,9 +45,12 @@ namespace SGV.Infraestructura.Persistencia;
             // backticks. MySQL 8 usa backticks; MariaDB usa comillas.
             var match = UniqueKeyRegex.Match(mysqlEx.Message);
             if (!match.Success) return null;
-            return match.Groups["n1"].Success
+
+            var qualifiedName = match.Groups["n1"].Success
                 ? match.Groups["n1"].Value
                 : match.Groups["n2"].Value;
+            var separator = qualifiedName.LastIndexOf('.');
+            return separator >= 0 ? qualifiedName[(separator + 1)..] : qualifiedName;
         }
 
         private static readonly Regex UniqueKeyRegex = new(

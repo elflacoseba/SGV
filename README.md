@@ -77,7 +77,7 @@ SGV/
 ├── src/
 │   ├── SGV.Dominio/
 │   ├── SGV.Aplicacion/
-│   ├── SGV.Infraestructura/Persistencia/Migraciones/  # 21 migraciones EF
+│   ├── SGV.Infraestructura/Persistencia/Migraciones/  # 22 migraciones EF
 │   ├── SGV.Contracts/
 │   ├── SGV.Api/
 │   └── SGV.Web/
@@ -223,12 +223,12 @@ Convenciones del repo:
 
 | Motor | Script | Notas |
 |---|---|---|
-| **MySQL 8.x** (recomendado) | `docs/migracion-inicial-sgv.sql` | Idempotente. Cubre las 21 migraciones EF Core. Aplica con `--idempotent`. |
+| **MySQL 8.x** (recomendado) | `docs/migracion-inicial-sgv.sql` | Idempotente. Cubre las 22 migraciones EF Core. Aplica con `--idempotent`. |
 | **MariaDB 10.11+** | `docs/migracion-inicial-sgv-mariadb.sql` | Lineal (no idempotente). Aplicar **una sola vez** sobre DB vacía. Usa collation `utf8mb4_unicode_ci` y columnas generadas `STORED` (MariaDB no soporta `VIRTUAL` indexadas con `UNIQUE`). |
 
 Ambos scripts:
 
-- Crean la tabla `__EFMigrationsHistory` y aplican las 21 migraciones.
+- Crean la tabla `__EFMigrationsHistory` y aplican las 22 migraciones.
 - Insertan los **datos semilla** de los catálogos inmutables
   (`AspNetRoles`, `NivelesHabilidad`, `EstadosVacante`, `EstadosPostulacion`,
   `NivelesCargo`, `Cargos`, `Habilidades`, `CategoriasHabilidad`,

@@ -42,7 +42,8 @@ public sealed class VacantesCubrirConcurrencyTests
         var suffix = UniqueSuffix();
         var unidad = RepositoryTestData.CreateUnidadOrganizativa($"CUB-TOCTOU-UO-{suffix}");
         var cargo = RepositoryTestData.CreateCargo($"CUB-TOCTOU-CARGO-{suffix}");
-        var puesto = RepositoryTestData.CreatePuesto($"CUB-TOCTOU-PUE-{suffix}", unidad, cargo);
+        var puesto = RepositoryTestData.CreatePuesto($"CUB-TOCTOU-PUE1-{suffix}", unidad, cargo);
+        var puesto2 = RepositoryTestData.CreatePuesto($"CUB-TOCTOU-PUE2-{suffix}", unidad, cargo);
 
         var estado = new EstadoVacanteEntity
         {
@@ -69,7 +70,7 @@ public sealed class VacantesCubrirConcurrencyTests
 
         await seedContext.Set<UnidadOrganizativaEntity>().AddAsync(unidad);
         await seedContext.Set<CargoEntity>().AddAsync(cargo);
-        await seedContext.Set<PuestoEntity>().AddAsync(puesto);
+        await seedContext.Set<PuestoEntity>().AddRangeAsync(puesto, puesto2);
         await seedContext.Set<EstadoVacanteEntity>().AddAsync(estado);
         await seedContext.Set<PersonaEntity>().AddRangeAsync(persona1, persona2);
         await seedContext.Set<VacanteEntity>().AddAsync(vacante);
@@ -103,7 +104,7 @@ public sealed class VacantesCubrirConcurrencyTests
             {
                 Id = cobertura2Id,
                 PersonaId = persona2.Id,
-                PuestoId = puesto.Id,
+                PuestoId = puesto2.Id,
                 VacanteId = vacante.Id,
                 FechaInicio = new DateOnly(2026, 8, 1),
                 TipoAsignacion = TipoAsignacion.Permanente,
@@ -140,8 +141,7 @@ public sealed class VacantesCubrirConcurrencyTests
             .CountAsync();
         Assert.Equal(1, coberturasActivas);
 
-        // Cleanup best-effort.
-        await LimpiarCubrirAsync(seedContext, puesto, cargo, unidad, estado, persona1, persona2, vacante);
+        await LimpiarCubrirAsync(seedContext, [puesto, puesto2], cargo, unidad, estado, persona1, persona2, vacante);
     }
 
     /// <summary>
@@ -157,7 +157,8 @@ public sealed class VacantesCubrirConcurrencyTests
         var suffix = UniqueSuffix();
         var unidad = RepositoryTestData.CreateUnidadOrganizativa($"CUB-DUP-UO-{suffix}");
         var cargo = RepositoryTestData.CreateCargo($"CUB-DUP-CARGO-{suffix}");
-        var puesto = RepositoryTestData.CreatePuesto($"CUB-DUP-PUE-{suffix}", unidad, cargo);
+        var puesto = RepositoryTestData.CreatePuesto($"CUB-DUP-PUE1-{suffix}", unidad, cargo);
+        var puesto2 = RepositoryTestData.CreatePuesto($"CUB-DUP-PUE2-{suffix}", unidad, cargo);
 
         var estado = new EstadoVacanteEntity
         {
@@ -183,7 +184,7 @@ public sealed class VacantesCubrirConcurrencyTests
 
         await seedContext.Set<UnidadOrganizativaEntity>().AddAsync(unidad);
         await seedContext.Set<CargoEntity>().AddAsync(cargo);
-        await seedContext.Set<PuestoEntity>().AddAsync(puesto);
+        await seedContext.Set<PuestoEntity>().AddRangeAsync(puesto, puesto2);
         await seedContext.Set<EstadoVacanteEntity>().AddAsync(estado);
         await seedContext.Set<PersonaEntity>().AddAsync(persona);
         await seedContext.Set<VacanteEntity>().AddAsync(vacante);
@@ -212,7 +213,7 @@ public sealed class VacantesCubrirConcurrencyTests
         {
             Id = Guid.NewGuid(),
             PersonaId = persona.Id,
-            PuestoId = puesto.Id,
+            PuestoId = puesto2.Id,
             VacanteId = vacante.Id,
             FechaInicio = new DateOnly(2026, 8, 1),
             TipoAsignacion = TipoAsignacion.Permanente,
@@ -224,6 +225,9 @@ public sealed class VacantesCubrirConcurrencyTests
             "IX_Ocupaciones_VacanteIdUnique",
             ex.InnerException?.Message ?? string.Empty,
             StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(
+            "IX_Ocupaciones_VacanteIdUnique",
+            new MySqlConstraintViolationDetector().GetUniqueConstraintName(ex));
 
         // Verificación: sigue habiendo 1 sola cobertura activa.
         await using var verifyContext = new TestSgvDbContextFactory().CreateDbContext([]);
@@ -232,53 +236,68 @@ public sealed class VacantesCubrirConcurrencyTests
             .CountAsync();
         Assert.Equal(1, activas);
 
-        await LimpiarCubrirAsync(seedContext, puesto, cargo, unidad, estado, persona, vacante);
+        await LimpiarCubrirAsync(seedContext, [puesto, puesto2], cargo, unidad, estado, persona, vacante);
     }
 
     private static async Task LimpiarCubrirAsync(
         SgvDbContext context,
-        PuestoEntity puesto,
+        IReadOnlyList<PuestoEntity> puestos,
         CargoEntity cargo,
         UnidadOrganizativaEntity unidad,
         params object[] extras)
     {
         context.ChangeTracker.Clear();
 
-        var orden = new List<(string Tabla, string WhereClausula, object[] Args)>();
-
-        foreach (var entity in extras)
+        foreach (var puesto in puestos)
         {
-            switch (entity)
-            {
-                case VacanteEntity v:
-                    orden.Add(("Vacantes", "`Id` = {0}", new object[] { v.Id.ToString() }));
-                    break;
-                case EstadoVacanteEntity e:
-                    orden.Add(("EstadosVacante", "`Id` = {0}", new object[] { e.Id.ToString() }));
-                    break;
-                case PersonaEntity p:
-                    orden.Add(("Personas", "`Id` = {0}", new object[] { p.Id.ToString() }));
-                    break;
-            }
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Ocupaciones` WHERE `PuestoId` = {0}",
+                puesto.Id.ToString());
         }
-        orden.Add(("Ocupaciones", "`PuestoId` = {0}", new object[] { puesto.Id.ToString() }));
-        orden.Add(("Vacantes", "`PuestoId` = {0}", new object[] { puesto.Id.ToString() }));
-        orden.Add(("Puestos", "`Id` = {0}", new object[] { puesto.Id.ToString() }));
-        orden.Add(("Cargos", "`Id` = {0}", new object[] { cargo.Id.ToString() }));
-        orden.Add(("UnidadesOrganizativas", "`Id` = {0}", new object[] { unidad.Id.ToString() }));
 
-        foreach (var (tabla, where, args) in orden)
+        foreach (var vacante in extras.OfType<VacanteEntity>())
         {
-            try
-            {
-                await context.Database.ExecuteSqlRawAsync(
-                    $"DELETE FROM `{tabla}` WHERE {where}",
-                    args);
-            }
-            catch
-            {
-                // Best-effort cleanup.
-            }
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Ocupaciones` WHERE `VacanteId` = {0}",
+                vacante.Id.ToString());
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Vacantes` WHERE `Id` = {0}",
+                vacante.Id.ToString());
         }
+
+        foreach (var puesto in puestos)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Vacantes` WHERE `PuestoId` = {0}",
+                puesto.Id.ToString());
+        }
+
+        foreach (var estado in extras.OfType<EstadoVacanteEntity>())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `EstadosVacante` WHERE `Id` = {0}",
+                estado.Id.ToString());
+        }
+
+        foreach (var persona in extras.OfType<PersonaEntity>())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Personas` WHERE `Id` = {0}",
+                persona.Id.ToString());
+        }
+
+        foreach (var puesto in puestos)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "DELETE FROM `Puestos` WHERE `Id` = {0}",
+                puesto.Id.ToString());
+        }
+
+        await context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM `Cargos` WHERE `Id` = {0}",
+            cargo.Id.ToString());
+        await context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM `UnidadesOrganizativas` WHERE `Id` = {0}",
+            unidad.Id.ToString());
     }
 }

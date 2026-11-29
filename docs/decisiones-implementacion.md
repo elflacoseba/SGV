@@ -734,11 +734,13 @@ migraciones.
 - `tests/SGV.Tests/Persistencia/ScriptStandaloneSmokeMySqlFactTests.cs`
   (2 tests `[MySqlFact]`): ejecuta `docs/migracion-inicial-sgv.sql`
   completo contra una DB MySQL efímera (creada y destruida por el
-  test), verifica que las 17 migraciones quedan registradas en
-  `__EFMigrationsHistory` y que el end-state post-D7 es correcto
+  test), verifica que las 22 migraciones incluidas en el script quedan
+  registradas en `__EFMigrationsHistory` y que el end-state post-D7 es correcto
   (`IsDeleted`/`ActiveUserNameUnique`/`ActivePersonaIdUnique`
   eliminados, `IX_AspNetUsers_PersonaId` UNIQUE, FK RESTRICT).
-  El segundo test verifica idempotencia aplicando el script dos veces.
+  El segundo test verifica idempotencia aplicando el script dos veces,
+  incluidos los triggers anti-ciclos que se recrean fuera de los wrappers
+  de procedimientos (MySQL no permite crear triggers dentro de rutinas).
   La password se inyecta vía `ProcessStartInfo.Environment["MYSQL_PWD"]`
   y el script se alimenta por stdin — la password no aparece en
   `argv` ni en `ps`.

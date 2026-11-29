@@ -61,7 +61,7 @@ public sealed class ScriptStandaloneStaticGuardTests
 
             for (var i = 0; i < lines.Length; i++)
             {
-                var trimmed = lines[i].TrimStart();
+                var trimmed = lines[i].Trim();
                 var startsStatement = false;
                 foreach (var keyword in statementStarts)
                 {
@@ -86,7 +86,7 @@ public sealed class ScriptStandaloneStaticGuardTests
                 var j = i + 1;
                 for (; j < lines.Length; j++)
                 {
-                    var nextTrimmed = lines[j].TrimStart();
+                    var nextTrimmed = lines[j].Trim();
                     var isControlKeyword = nextTrimmed.StartsWith("END IF", StringComparison.Ordinal)
                         || nextTrimmed.StartsWith("END //", StringComparison.Ordinal);
                     if (!isControlKeyword && nextTrimmed.EndsWith(";", StringComparison.Ordinal))

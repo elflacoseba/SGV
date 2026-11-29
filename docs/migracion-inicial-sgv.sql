@@ -4495,75 +4495,55 @@ DELIMITER ;
 CALL MigrationsScript();
 DROP PROCEDURE MigrationsScript;
 
-DROP PROCEDURE IF EXISTS MigrationsScript;
+-- MySQL does not permit CREATE TRIGGER inside a stored procedure.
+-- Recreate both triggers directly so reapplying this script is safe.
+DROP TRIGGER IF EXISTS trg_UnidadesOrganizativas_BeforeInsert_Ciclo;
 DELIMITER //
-CREATE PROCEDURE MigrationsScript()
+CREATE TRIGGER trg_UnidadesOrganizativas_BeforeInsert_Ciclo
+BEFORE INSERT ON UnidadesOrganizativas
+FOR EACH ROW
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260816203122_AddTriggerAntiCiclosUnidadesOrganizativas') THEN
-
-
-    CREATE TRIGGER trg_UnidadesOrganizativas_BeforeInsert_Ciclo
-    BEFORE INSERT ON UnidadesOrganizativas
-    FOR EACH ROW
-    BEGIN
-      IF NEW.UnidadPadreId IS NOT NULL THEN
-        SET @sgv_ciclo_count := 0;
-        WITH RECURSIVE padre_chain (id, depth) AS (
-          SELECT NEW.UnidadPadreId, 0
-          UNION ALL
-          SELECT u.UnidadPadreId, p.depth + 1
-          FROM UnidadesOrganizativas u
-          INNER JOIN padre_chain p ON u.Id = p.id
-          WHERE u.IsDeleted = 0 AND p.depth < 32
-        )
-        SELECT COUNT(*) INTO @sgv_ciclo_count FROM padre_chain WHERE id = NEW.Id;
-        IF @sgv_ciclo_count > 0 THEN
-          SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CicloJerarquico';
-        END IF;
-      END IF;
-    END
-
-
+  IF NEW.UnidadPadreId IS NOT NULL THEN
+    SET @sgv_ciclo_count := 0;
+    WITH RECURSIVE padre_chain (id, depth) AS (
+      SELECT NEW.UnidadPadreId, 0
+      UNION ALL
+      SELECT u.UnidadPadreId, p.depth + 1
+      FROM UnidadesOrganizativas u
+      INNER JOIN padre_chain p ON u.Id = p.id
+      WHERE u.IsDeleted = 0 AND p.depth < 32
+    )
+    SELECT COUNT(*) INTO @sgv_ciclo_count FROM padre_chain WHERE id = NEW.Id;
+    IF @sgv_ciclo_count > 0 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CicloJerarquico';
     END IF;
+  END IF;
 END //
 DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
 
-DROP PROCEDURE IF EXISTS MigrationsScript;
+DROP TRIGGER IF EXISTS trg_UnidadesOrganizativas_BeforeUpdate_Ciclo;
 DELIMITER //
-CREATE PROCEDURE MigrationsScript()
+CREATE TRIGGER trg_UnidadesOrganizativas_BeforeUpdate_Ciclo
+BEFORE UPDATE ON UnidadesOrganizativas
+FOR EACH ROW
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260816203122_AddTriggerAntiCiclosUnidadesOrganizativas') THEN
-
-
-    CREATE TRIGGER trg_UnidadesOrganizativas_BeforeUpdate_Ciclo
-    BEFORE UPDATE ON UnidadesOrganizativas
-    FOR EACH ROW
-    BEGIN
-      IF NEW.UnidadPadreId IS NOT NULL THEN
-        SET @sgv_ciclo_count := 0;
-        WITH RECURSIVE padre_chain (id, depth) AS (
-          SELECT NEW.UnidadPadreId, 0
-          UNION ALL
-          SELECT u.UnidadPadreId, p.depth + 1
-          FROM UnidadesOrganizativas u
-          INNER JOIN padre_chain p ON u.Id = p.id
-          WHERE u.IsDeleted = 0 AND p.depth < 32
-        )
-        SELECT COUNT(*) INTO @sgv_ciclo_count FROM padre_chain WHERE id = NEW.Id;
-        IF @sgv_ciclo_count > 0 THEN
-          SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CicloJerarquico';
-        END IF;
-      END IF;
-    END
-
-
+  IF NEW.UnidadPadreId IS NOT NULL THEN
+    SET @sgv_ciclo_count := 0;
+    WITH RECURSIVE padre_chain (id, depth) AS (
+      SELECT NEW.UnidadPadreId, 0
+      UNION ALL
+      SELECT u.UnidadPadreId, p.depth + 1
+      FROM UnidadesOrganizativas u
+      INNER JOIN padre_chain p ON u.Id = p.id
+      WHERE u.IsDeleted = 0 AND p.depth < 32
+    )
+    SELECT COUNT(*) INTO @sgv_ciclo_count FROM padre_chain WHERE id = NEW.Id;
+    IF @sgv_ciclo_count > 0 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CicloJerarquico';
     END IF;
+  END IF;
 END //
 DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
 
 DROP PROCEDURE IF EXISTS MigrationsScript;
 DELIMITER //
@@ -4670,6 +4650,49 @@ BEGIN
 
     INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
     VALUES ('20260819223914_AddRefreshTokens', '9.0.0');
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261129141850_EnforceActiveVacanteOccupancy') THEN
+
+    ALTER TABLE `Ocupaciones` ADD `ActiveVacanteIdUnique` varchar(36) COLLATE ascii_general_ci AS (CASE WHEN `FechaFin` IS NULL AND `IsDeleted` = 0 AND `VacanteId` IS NOT NULL THEN `VacanteId` ELSE NULL END) STORED NULL;
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261129141850_EnforceActiveVacanteOccupancy') THEN
+
+    CREATE UNIQUE INDEX `IX_Ocupaciones_VacanteIdUnique` ON `Ocupaciones` (`ActiveVacanteIdUnique`);
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261129141850_EnforceActiveVacanteOccupancy') THEN
+
+    INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+    VALUES ('20261129141850_EnforceActiveVacanteOccupancy', '9.0.23');
 
     END IF;
 END //

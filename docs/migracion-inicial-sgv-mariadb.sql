@@ -1495,5 +1495,12 @@ CREATE INDEX `IX_RefreshTokens_UserId` ON `RefreshTokens` (`UserId`);
 INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
 VALUES ('20260819223914_AddRefreshTokens', '9.0.0');
 
+ALTER TABLE `Ocupaciones` ADD `ActiveVacanteIdUnique` varchar(36) COLLATE ascii_general_ci AS (CASE WHEN `FechaFin` IS NULL AND `IsDeleted` = 0 AND `VacanteId` IS NOT NULL THEN RTRIM(`VacanteId`) ELSE NULL END)STORED;
+
+CREATE UNIQUE INDEX `IX_Ocupaciones_VacanteIdUnique` ON `Ocupaciones` (`ActiveVacanteIdUnique`);
+
+INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+VALUES ('20261129141850_EnforceActiveVacanteOccupancy', '9.0.23');
+
 COMMIT;
 
