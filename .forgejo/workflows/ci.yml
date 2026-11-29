@@ -7,6 +7,8 @@ name: CI
 # Requisitos en la instancia Forgejo:
 #   - un runner `act_runner` registrado para este repositorio;
 #   - el secret de repositorio `JWT_SIGNING_KEY` configurado.
+#   - las actions (`actions/checkout`, `actions/setup-dotnet`, `oven-sh/setup-bun`)
+#     deben resolverse: el runner las busca en la instancia o en github.com.
 # Ver docs/how-to/13-trabajar-contra-forgejo.md.
 
 on:
