@@ -80,13 +80,25 @@ curl -X POST http://localhost:5160/api/v1/auth/forgot-password \
 
 **Verificación:** la API responde `200 OK` con `{"mensaje":"Si la cuenta existe, te enviamos un correo..."}`. En 1-2 minutos, el mailbox de `smoke-test@sgv.example.com` recibe el email con el link `https://sgv.example.com/auth/reset-password?...`.
 
-Si el relay rechaza el envío, los logs de la API muestran `MailKit.Security.AuthenticationException` o `SmtpCommandException`. Pegale al relay con `openssl s_client -connect smtp.sendgrid.net:587 -starttls smtp` para validar manualmente las credenciales.
+Si el relay rechaza el envío, los logs de la API muestran un `SGV.Infraestructura.Email.EmailDeliveryException` con la causa original (`MailKit.Security.AuthenticationException`, `SmtpCommandException`, `SmtpProtocolException`) en el `InnerException`. El endpoint responde `200 OK` igual (anti-enumeración: un relay caído no puede usarse para detectar qué cuentas existen), así que el log es la única señal del problema. Pegale al relay con `openssl s_client -connect smtp.sendgrid.net:587 -starttls smtp` para validar manualmente las credenciales.
 
 ---
 
-## Paso 6 — Manejar `EnableSsl`
+## Paso 6 — TLS implícito vs `STARTTLS`
 
-`SmtpEmailSender.SendViaMailKitAsync` mapea `EnableSsl=true → StartTls` y `EnableSsl=false → StartTlsWhenAvailable`. Si el relay no soporta TLS, cambiá `EnableSsl=false` y dejá que MailKit negocie cuando esté disponible.
+`SmtpEmailSender.ResolveSecureSocketOptions` decide el modo de TLS a partir del **puerto**, no del flag:
+
+| Puerto | Modo de MailKit | Cuándo usarlo |
+| --- | --- | --- |
+| `465` | `SslOnConnect` (TLS implícito / SMTPS) | Gmail, Outlook.com, SendGrid SMTPS. El handshake ocurre al conectar, antes del greeting `220`. |
+| `587` | `StartTls` | Puerto de submission (Gmail, SendGrid). Habla en texto plano y sube a TLS después del greeting. |
+| `25` | `StartTls` / `StartTlsWhenAvailable` | Relay de la ISP. |
+
+`EnableSsl` sólo decide entre `StartTls` (obligatorio) y `StartTlsWhenAvailable` (oportunista) en los puertos que negocian STARTTLS. En el puerto `465` se ignora: ese puerto es TLS implícito por definición.
+
+**Error clásico:** abrir el `465` en texto plano hace que el relay cierre el socket sin responder, y la API queda colgada hasta el timeout con `MailKit.Net.Smtp.SmtpProtocolException: The SMTP server has unexpectedly disconnected.`
+
+La conversación SMTP tiene un timeout de 30 segundos por operación de red (`SmtpTimeoutSeconds`), así que un relay inalcanzable no deja el request colgado indefinidamente.
 
 ---
 
@@ -102,7 +114,7 @@ No commitees `Smtp__Password` a `appsettings.*.json`. Usá variables de entorno 
 
 - **`OptionsValidationException` al arrancar con `Mode=Smtp` y todo configurado**: revisá que `Smtp:Port` sea un entero parseable entre 1 y 65535. `Smtp:Port="25a"` falla `Validate(...)`.
 - **Mailbox no recibe el email**: el relay puede estar rechazando por SPF/DKIM del dominio del `FromAddress`. Verificá con `nslookup -type=txt sgv.example.com` que el registro SPF autoriza al relay.
-- **TLS handshake falla**: el relay espera `SSL on connect` (puerto 465) en lugar de `StartTls` (587). Cambiá `Smtp__Port="465"` y `Smtp__EnableSsl="true"` (MailKit acepta ambos cuando el puerto lo requiere).
+- **TLS handshake falla / `SmtpProtocolException: The SMTP server has unexpectedly disconnected`**: estás abriendo un puerto TLS implícito (`465`) en texto plano. MailKit no deduce el modo por puerto: con `Smtp__Port="465"` la API usa `SslOnConnect` automáticamente. Si tu relay es de STARTTLS, usá `Smtp__Port="587"`.
 - **Email llega como spam**: el dominio no tiene DKIM/DMARC alineado. Configuralos en el proveedor DNS antes de promover a producción.
 
 ---
@@ -110,9 +122,10 @@ No commitees `Smtp__Password` a `appsettings.*.json`. Usá variables de entorno 
 ## Referencias
 
 - `src/SGV.Infraestructura/Email/SmtpOptions.cs` — DataAnnotations + `IValidatableObject`.
-- `src/SGV.Infraestructura/Email/SmtpEmailSender.cs` — `SendViaMailKitAsync` con MailKit.
+- `src/SGV.Infraestructura/Email/SmtpEmailSender.cs` — `SendViaMailKitAsync` con MailKit y `ResolveSecureSocketOptions`.
+- `src/SGV.Infraestructura/Email/EmailDeliveryException.cs` — wrapper de fallo de transporte SMTP.
 - `src/SGV.Api/Program.cs` (líneas 157-161) — `ValidateDataAnnotations().ValidateOnStart()`.
-- `src/SGV.Api/appsettings.Development.json` — defaults de dev con `Mode=Logger`.
+- `src/SGV.Api/appsettings.json` — sección `Smtp` documentada (plantilla de referencia, sin valores; default del código `Mode=Logger`).
 - `../how-to/02-operar-flujo-recuperacion-contrasena.md` — flujo end-to-end de recuperación.
 - [R-03-05](../reference/05-configuracion-opciones-secretos.md) —
   Referencia de la sección `Smtp` y el resto de las opciones de

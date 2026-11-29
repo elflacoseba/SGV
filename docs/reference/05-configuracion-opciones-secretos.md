@@ -61,6 +61,8 @@ Equivalentes en variables de entorno: `RefreshToken__RefreshTokenLifetimeDays`, 
 
 `Mode` acepta el enum `SmtpDeliveryMode` (`Smtp`, `Logger` u otros). En Development el host tolera la sección ausente; cualquier otra env requiere los campos obligatorios.
 
+El modo de TLS se deriva del **puerto**, no de `EnableSsl`: `465` es TLS implícito (`SslOnConnect`) y `587`/`25` negocian `STARTTLS`. `EnableSsl` sólo distingue `StartTls` de `StartTlsWhenAvailable` en los puertos que negocian STARTTLS.
+
 Equivalentes en variables de entorno: `Smtp__Host`, `Smtp__Port`, etc.
 
 > Ver how-to `12-configurar-smtp-real.md` para producción.
