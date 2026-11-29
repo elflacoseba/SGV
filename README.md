@@ -12,6 +12,33 @@ token a la API vía `ApiBearerTokenHandler`.
 
 ---
 
+## Hosting y repositorios
+
+**Forgejo es el lugar de trabajo principal. GitHub queda como réplica de
+respaldo (backup), no como origen de trabajo.**
+
+| Rol | Repositorio | URL |
+|---|---|---|
+| **Principal** (issues, PRs, releases, CI) | Forgejo | <https://forgejo.elflacoseba.online/elflacoseba/SGV> |
+| **Respaldo** (réplica automática) | GitHub | <https://github.com/elflacoseba/SGV> |
+
+La réplica se implementa con un **push mirror configurado en Forgejo**: cada
+push a Forgejo se propaga a GitHub, y además hay una sincronización
+periódica cada 1 h que repara cualquier divergencia.
+
+Remotes git del working copy local:
+
+| Remote | Apunta a | Uso |
+|---|---|---|
+| `origin` | `https://forgejo.elflacoseba.online/elflacoseba/SGV.git` | Origen canónico. Todo `push` normal va acá. |
+| `github` | `https://github.com/elflacoseba/SGV.git` | Respaldo. Push manual de emergencia o verificación de integridad. |
+
+Detalle operativo (restauración desde el respaldo, verificación de la réplica,
+requisitos del runner de CI) en
+[`docs/how-to/13-trabajar-contra-forgejo.md`](docs/how-to/13-trabajar-contra-forgejo.md).
+
+---
+
 ## Stack
 
 | Capa | Tecnología |
@@ -25,7 +52,7 @@ token a la API vía `ApiBearerTokenHandler`.
 | Auth tokens | JWT bearer (API) + Refresh tokens con **family tracking** |
 | Frontend assets | Bun + Gulp + Google Charts OrgChart |
 | Testing | xUnit 2.9.2 + `[MySqlFact]` (skip limpio sin MySQL local) |
-| CI | GitHub Actions contra MySQL 8 (`mysql:8.0`) |
+| CI | Forgejo Actions (principal) + GitHub Actions (respaldo) contra MySQL 8 (`mysql:8.0`) |
 
 ---
 
@@ -65,6 +92,8 @@ SGV/
 ├── SGV.slnx                              # solución
 ├── global.json                            # fija SDK 10.0.300
 ├── AGENTS.md                              # guía del repo (en español)
+├── .forgejo/workflows/ci.yml              # CI principal (Forgejo Actions)
+├── .github/workflows/ci.yml               # CI de respaldo (GitHub Actions)
 ├── docs/
 │   ├── decisiones-implementacion.md      # decisiones técnicas vigentes
 │   ├── migracion-inicial-sgv.sql         # script idempotente MySQL 8
@@ -379,13 +408,20 @@ Los scripts de migración insertan el siguiente set mínimo:
 
 ## CI
 
-`.github/workflows/ci.yml` corre en cada PR y push a `develop`/`main`:
+El pipeline vive en **Forgejo Actions** (`.forgejo/workflows/ci.yml`) y corre
+en cada PR y push a `develop`/`main`:
 
 1. `bun ci` + `bun audit --audit-level=high` + `bun run build` (frontend).
 2. `git diff --exit-code -- bun.lock wwwroot` (verifica que el bundle esté commiteado).
 3. `dotnet restore` + `dotnet build --configuration Release`.
 4. `dotnet test --configuration Release` contra `mysql:8.0` real
    (`sgv_test`), usando el secret `JWT_SIGNING_KEY`.
+
+> **Estado actual:** la instancia Forgejo todavía no tiene un `act_runner`
+> registrado, así que el workflow de Forgejo no se ejecuta hasta registrarlo.
+> Mientras tanto, `.github/workflows/ci.yml` (idéntico) sigue corriendo sobre
+> la réplica de GitHub y cubre el mismo pipeline. Ver
+> [`docs/how-to/13-trabajar-contra-forgejo.md`](docs/how-to/13-trabajar-contra-forgejo.md).
 
 ---
 
@@ -408,10 +444,12 @@ Los scripts de migración insertan el siguiente set mínimo:
 
 - `AGENTS.md` — guía operativa del repo (en español).
 - `docs/decisiones-implementacion.md` — bitácora vigente de decisiones técnicas.
+- `docs/how-to/13-trabajar-contra-forgejo.md` — remotes, réplica a GitHub y restauración.
 - `openspec/specs/` — delta specs (requisitos + escenarios Given/When/Then).
 - `openspec/changes/archive/` — historial de cambios aplicados (referencia).
 - `InspinaTemplate/` — template de referencia importado para la shell web.
-- `.github/workflows/ci.yml` — pipeline de CI activo.
+- `.forgejo/workflows/ci.yml` — pipeline de CI principal (Forgejo Actions).
+- `.github/workflows/ci.yml` — pipeline de CI de respaldo (GitHub Actions).
 
 ---
 
