@@ -8,6 +8,7 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SGV.Api.Infrastructure.Health;
+using SGV.Api.Infrastructure.ReverseProxy;
 using SGV.Contracts.Personas.Consultas.Dtos;
 using SGV.Contracts.Seguridad;
 using SGV.Web.Auth;
@@ -29,6 +30,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+
+// Soporte de reverse proxy (X-Forwarded-For / X-Forwarded-Proto). El
+// middleware se agrega más abajo, antes de UseHttpsRedirection, para que el
+// esquema https que anuncia el proxy no se pierda. Ver
+// docs/decisiones-implementacion.md §Reverse proxy.
+builder.Services.AddSgvReverseProxy(builder.Configuration);
 builder.Services
     .AddOptions<SgvApiOptions>()
     .BindConfiguration(SgvApiOptions.SectionName)
@@ -348,6 +355,12 @@ builder.Services.AddHealthChecks()
     .AddCheck<SgvApiUpstreamHealthCheck>("sgv-api-upstream", tags: new[] { "ready" });
 
 var app = builder.Build();
+
+// El reverse proxy va PRIMERO: corrige el esquema antes de que
+// UseHttpsRedirection y la generación de URLs absolutas consulten la
+// conexión. Sin esto, detrás de un proxy TLS la Web emite Location con
+// http:// y la cookie Secure + antiforgery no viajan en el salto.
+app.UseSgvReverseProxy();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

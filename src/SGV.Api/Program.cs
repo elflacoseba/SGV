@@ -23,6 +23,7 @@ using SGV.Infraestructura.Email;
 using SGV.Infraestructura.Persistencia;
 using SGV.Infraestructura.Seguridad;
 using SGV.Api.Infrastructure.Health;
+using SGV.Api.Infrastructure.ReverseProxy;
 using SGV.Api.Seguridad;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -31,6 +32,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Controllers and problem details
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
+
+// Soporte de reverse proxy (X-Forwarded-For / X-Forwarded-Proto). Debe
+// registrarse antes de construir el host para que la validación de la lista
+// de proxies de confianza sea fail-loud en el arranque.
+builder.Services.AddSgvReverseProxy(builder.Configuration);
 
 // Swagger / OpenAPI
 builder.Services.AddEndpointsApiExplorer();
@@ -455,6 +461,12 @@ app.Lifetime.ApplicationStarted.Register(() =>
 });
 
 // Middleware pipeline
+
+// El reverse proxy va PRIMERO: corrige esquema e IP de cliente antes de que
+// el rate limiter (particionado por IP) o la redirección HTTPS consulten la
+// conexión. Ver docs/decisiones-implementacion.md §Reverse proxy.
+app.UseSgvReverseProxy();
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

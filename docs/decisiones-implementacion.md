@@ -1199,43 +1199,65 @@ El comportamiento está protegido por `tests/SGV.Tests/Web/WebCookieAuthenticati
 
 > **Por qué `SameAsRequest` en Development**: el equipo trabaja con `http://localhost:5266` sin TLS para iterar. `Always` bloquearía ese flujo de sign-in con un browser moderno. La cookie sigue llevando `HttpOnly` y `Lax`, así que el riesgo en dev queda acotado a robo local (no a exfiltración cross-origin).
 
-### Reverse proxy y `UseForwardedHeaders` (pendiente de implementación)
+### Reverse proxy y `UseForwardedHeaders` (implementado)
 
-Cuando `SGV.Api` o `SGV.Web` se sirven detrás de un reverse proxy (nginx, Traefik, ALB), el host ve la IP del proxy, no la del cliente. Sin `UseForwardedHeaders`, las redirecciones HTTPS generan URLs con `Host: proxy`, lo que rompe links absolutos y filtraciones de información.
+**Estado**: implementado en `SGV.Api` y `SGV.Web` (2026-11-29). Código compartido en `src/SGV.Api/Infrastructure/ReverseProxy/`, linkeado en el proyecto web por `<Compile Include>` (igual que `HealthCheckResponseWriter`).
 
-> **Este change documenta pero NO implementa `UseForwardedHeaders`.** El snippet queda como referencia para el próximo SDD que aborde headers de proxy.
+**Por qué**: detrás de un proxy TLS (Cloudflare Tunnel, nginx, Traefik) el host ve la IP del proxy, no la del cliente, y el esquema de la petición es `http`. Sin corregirlo:
 
-```csharp
-// src/SGV.Api/Program.cs (futuro) o src/SGV.Web/Program.cs
-var forwardedHeadersOptions = new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-};
+| Consecuencia | Dónde se rompe |
+|---|---|
+| Las URLs absolutas que emite la app se arman con `http://` | `SGV.Web`: el `Location` de las redirecciones de las Razor Pages. Como la cookie de sesión y la de antiforgery son `Secure`, el salto a `http://` las deja sin enviar y el **login queda inutilizable**. |
+| `UseHsts()` no emite `Strict-Transport-Security` | `SGV.Web`: el middleware exige `IsHttps`; el origen responde por `http` y no marca HSTS. |
+| El rate limiting por IP colapsa a un bucket global | `SGV.Api`: las cuotas anónimas (`forgot-password` 3/15 min, `reset-password` 5/15 min, `setup` 5/15 min, `refresh` 20/15 min) pasarían a ser **comunes a todo el tráfico del proxy**. Tres intentos de recuperación bloquearían la función para todos. |
 
-// Restringir a proxies conocidos. NUNCA usar KnownNetworks vacías en producción.
-forwardedHeadersOptions.KnownProxies.Clear();
-forwardedHeadersOptions.KnownProxies.Add(IPAddress.Parse("10.0.0.1"));     // nginx primario
-forwardedHeadersOptions.KnownProxies.Add(IPAddress.Parse("10.0.0.2"));     // nginx secundario
-// Para subredes internas (k8s pods):
-// forwardedHeadersOptions.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("10.244.0.0"), 16));
+> **Medido (no supuesto)**: con `ASPNETCORE_URLS=http://+:8080` **no hay loop de redirección 307**. `UseHttpsRedirection()` es un no-op cuando no hay puerto HTTPS configurado, así que el síntoma real no es un loop sino los tres problemas de la tabla. El test de integración verifica el `Location` con esquema `https`, que es el síntoma que sí rompe el login.
 
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeadersOptions.Default.ForwardedHeaders;
-});
+**Configuración** (sección `ReverseProxy`, idéntica en API y Web):
 
-var app = builder.Build();
-app.UseForwardedHeaders(forwardedHeadersOptions);
+```jsonc
+"ReverseProxy": {
+  "Enabled": false,                                  // default del código
+  "KnownProxies": [],                                // IPs exactas
+  "KnownNetworks": []                                // CIDR
+}
 ```
 
-Reglas operativas:
-- **Listar todos los proxies explícitamente**. No aceptar `X-Forwarded-*` de cualquier origen.
-- **No combinar `X-Forwarded-For` con `X-Forwarded-Proto` ciegamente**: si solo te importa el protocolo (para HTTPS redirection), limitá a `XForwardedProto`.
-- En **desarrollo sin proxy real**, NO registrar este middleware: aceptar headers forwarded de cualquier origen es un vector de spoofing.
+Por variable de entorno: `ReverseProxy__Enabled`, `ReverseProxy__KnownProxies__0`, `ReverseProxy__KnownNetworks__0`.
+
+**Reglas operativas (se mantienen del diseño original y ahora se aplican)**:
+
+- **La lista de confianza es explícita y EXACTA**: se limpia la lista por defecto del framework (que confía en loopback) y sólo se confía lo que el operador configuró. Un cliente que alcance el puerto publicado sin pasar por el proxy no puede inyectar `X-Forwarded-For` para evadir el rate limiting por IP.
+- **`ForwardLimit = 1`**: un solo salto de proxy delante de la aplicación.
+- **Sólo `X-Forwarded-For` y `X-Forwarded-Proto`**: no se acepta `X-Forwarded-Host` (el host canónico lo reenvía el proxy).
+- **Fail-loud**: una IP o un CIDR mal escrito aborta el arranque (`ValidateOnStart`); no se ignoran los encabezados en silencio.
+- **En desarrollo sin proxy real, `Enabled` queda en `false`**: aceptar headers forwarded de cualquier origen es un vector de spoofing.
+
+**Orden en el pipeline**: `UseSgvReverseProxy()` va **primero**, antes de `UseHsts()`, `UseHttpsRedirection()` y `UseRateLimiter()`, porque esos middlewares consultan el esquema y la IP de conexión.
+
+**Empliegue en NASFLACO**: el contenedor de la API y el de la Web se publican en la IP LAN del host y el túnel de Cloudflare es el proxy. Con el DNAT de Docker 29 (verificado: el contenedor ve la IP real del cliente, `192.168.0.217` desde la LAN), la lista de confianza queda acotada a los procesos del propio NAS: `KnownProxies=192.168.0.216` (conector nativo del host) y `KnownNetworks=172.16.0.0/12` (conectores en contenedor sobre los bridges de Docker). Un cliente de la LAN conserva su IP real y **no** está en la lista.
+
+**Tests**: `tests/SGV.Tests/ReverseProxy/` — `ApiReverseProxyOptionsTests` (mapeo de la lista de confianza al host y fail-loud del CIDR inválido) y `WebReverseProxyForwardedHeadersTests` (el `Location` usa el esquema anunciado por el proxy cuando el peer es de confianza y lo conserva cuando no lo es).
 
 ### HSTS en `SGV.Web`
 
 `app.UseHsts()` ya está activo en `src/SGV.Web/Program.cs` para cualquier ambiente distinto de `Development`. El default de 30 días es suficiente para nuestros deployments internos; si en el futuro se sube a `max-age=31536000`, ese cambio requiere un SDD separado.
+
+### Los hostnames públicos tienen un solo label antes de la zona
+
+**Estado**: aplicado en el despliegue de NASFLACO (2026-11-29): `app-sgv.elflacoseba.online` y `api-sgv.elflacoseba.online`.
+
+**Por qué**: la zona `elflacoseba.online` está en Cloudflare como *full setup* (NS `michelle.ns.cloudflare.com` / `osmar.ns.cloudflare.com`). En *full setup*, el Universal SSL cubre el apex y los subdominios de **primer nivel**: el certificado que se emite tiene SAN `ellfacoseba.online` y `*.elflacoseba.online`. Un hostname de **segundo** nivel (`app.sgv.elflacoseba.online`) queda fuera de esa cobertura y **Cloudflare no emite certificado**: el edge responde `TLS alert 40` (handshake failure) antes de que la petición llegue al túnel.
+
+**Cómo se manifiesta**: como un **error de TLS en el navegador**, no como un 502 ni como un error de la aplicación. Los contenedores están `healthy`, los health checks dan 200 y el ingress del túnel tiene la entrada correcta — pero el túnel **no registra ninguna petición** de ese hostname, porque el handshake muere en el edge. Sin ese dato, el diagnóstico empieza por la app y se pierde.
+
+**Decisión**: los hostnames públicos de SGV llevan **un solo label** antes de la zona. Alternativas descartadas: Total TLS (requiere plan Business o superior), Advanced Certificate Manager (add-on de pago) y delegar `sgv.elflacoseba.online` como zona propia (NS delegation; el wildcard de la zona hija cubriría, pero agrega un nivel de configuración).
+
+**Consecuencia operativa**: el origen público del shell web es **una sola variable**, `SGV_WEB_ORIGIN`, que gobierna el CORS de la API (`AllowedOrigins__0`) y los links de recuperación de contraseña (`Smtp:WebBaseUrl`). Cambiarla exige **recrear** los contenedores (`docker compose up -d`): un `restart` no relee las variables de entorno. Las cookies de sesión y antiforgery son *host-only* (sin atributo `domain=`), así que un cambio de hostname no invalida las sesiones.
+
+> **El valor configurado tiene que ser el hostname que existe en el ingress del túnel**, no el que uno propone al escribir la documentación. Si se desalinean, la API acepta CORS de un host inexistente y rechaza el real, y los links de recuperación de contraseña se generan con una URL muerta. No rompe el login (el shell web consume la API server-side, sin CORS de por medio), así que el fallo es silencioso. La comprobación que lo detecta es comparar el `ingressRule` que reporta `docker logs <tunnel>` con el valor de `SGV_WEB_ORIGIN`.
+
+Detalle de la evidencia: `NASFLACO/SGV/docs/superpowers/evidence/task-6-diagnostico-tls-app-sgv.md`.
 
 ## Política de paralelismo en la suite de tests
 
@@ -2492,7 +2514,7 @@ mantienen cerrados durante la implementación:
 | Tests | `[Fact]` | `tests/SGV.Tests/Web/Auth/AuthApiClientRefreshTests.cs` | 9 client tests con `DelegatingHandler` captor. |
 | Tests | smoke | `tests/SGV.Tests/Web/Auth/SignInCookieIssuanceTests.cs` | `sgv.rt` emitida/omitida según `RefreshToken`. |
 | Tests | smoke | `tests/SGV.Tests/Web/Auth/LogoutCookieClearingTests.cs` | Logout API failure → fail-open local. |
-| Docs | `infra` | `docs/migracion-inicial-sgv.sql` | Script idempotente release-ready (cubre las 21 migraciones EF Core, incluida `AddRefreshTokens`); revisión manual del DDL. |
+| Docs | `infra` | `docs/migracion-inicial-sgv.sql` | Script idempotente release-ready (cubre las 22 migraciones EF Core, incluida `EnforceActiveVacanteOccupancy`); revisión manual del DDL. |
 
 ### Estado de release del change
 
