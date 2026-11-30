@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "59964f22ac1ee98ee6f431cc900460026596b668",
+    "indexed_at": "2026-11-29T21:24:22Z",
+    "project": "SGV",
+    "nodes": 36270,
+    "edges": 138173,
+    "original_size": 80674816,
+    "compressed_size": 16047681,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
+}
