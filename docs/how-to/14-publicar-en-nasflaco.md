@@ -61,7 +61,7 @@ docker inspect mysql --format '{{range .Config.Env}}{{println .}}{{end}}' | grep
 
 # Editar /opt/sgv/.env (modo 600) y completar:
 #   SGV_DB_CONNECTION_STRING=Server=192.168.0.216;Port=3306;Database=sgv;User=mysqlUser;Password=<la de arriba>;
-#   SGV_WEB_ORIGIN=https://sgv-app.elflacoseba.online
+#   SGV_WEB_ORIGIN=https://app-sgv.elflacoseba.online
 #   SGV_SMTP_FROM_ADDRESS=no-reply@elflacoseba.online
 ```
 
@@ -96,8 +96,8 @@ El propietario crea en el dashboard de Cloudflare los *public hostnames* del tú
 
 | Hostname | Servicio | Origen |
 |---|---|---|
-| `sgv-api.elflacoseba.online` | API | `http://192.168.0.216:8081` |
-| `sgv-app.elflacoseba.online` | Shell web | `http://192.168.0.216:8082` |
+| `api-sgv.elflacoseba.online` | API | `http://192.168.0.216:8081` |
+| `app-sgv.elflacoseba.online` | Shell web | `http://192.168.0.216:8082` |
 
 Los túneles están gestionados en remoto (por token): la configuración del ingress **no** se modifica desde el NAS.
 
@@ -115,6 +115,17 @@ del NAS (`SGV_WEB_ORIGIN`), que gobierna a la vez el CORS de la API
 (`Smtp:WebBaseUrl`). Al cambiar de hostname hay que actualizarla y recrear
 los contenedores (`docker compose up -d`): un `restart` no alcanza, porque
 las variables de entorno no se releen.
+
+> **El valor tiene que ser el hostname que realmente existe en el ingress del
+> túnel**, no el que se propone al escribir la documentación. Si no coinciden,
+> la API acepta CORS de un host inexistente y rechaza el real, y los links de
+> recuperación de contraseña salen con una URL muerta. El login sigue
+> funcionando (el shell web consume la API server-side, sin CORS), así que el
+> desajuste es silencioso. Verificá contra el ingress real:
+>
+> ```bash
+> docker logs big-bear-cloudflared-web 2>&1 | grep "Updated to new configuration" | tail -1
+> ```
 
 ---
 

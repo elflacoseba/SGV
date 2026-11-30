@@ -1245,7 +1245,7 @@ Por variable de entorno: `ReverseProxy__Enabled`, `ReverseProxy__KnownProxies__0
 
 ### Los hostnames públicos tienen un solo label antes de la zona
 
-**Estado**: aplicado en el despliegue de NASFLACO (2026-11-29): `sgv-app.elflacoseba.online` y `sgv-api.elflacoseba.online`.
+**Estado**: aplicado en el despliegue de NASFLACO (2026-11-29): `app-sgv.elflacoseba.online` y `api-sgv.elflacoseba.online`.
 
 **Por qué**: la zona `elflacoseba.online` está en Cloudflare como *full setup* (NS `michelle.ns.cloudflare.com` / `osmar.ns.cloudflare.com`). En *full setup*, el Universal SSL cubre el apex y los subdominios de **primer nivel**: el certificado que se emite tiene SAN `ellfacoseba.online` y `*.elflacoseba.online`. Un hostname de **segundo** nivel (`app.sgv.elflacoseba.online`) queda fuera de esa cobertura y **Cloudflare no emite certificado**: el edge responde `TLS alert 40` (handshake failure) antes de que la petición llegue al túnel.
 
@@ -1254,6 +1254,8 @@ Por variable de entorno: `ReverseProxy__Enabled`, `ReverseProxy__KnownProxies__0
 **Decisión**: los hostnames públicos de SGV llevan **un solo label** antes de la zona. Alternativas descartadas: Total TLS (requiere plan Business o superior), Advanced Certificate Manager (add-on de pago) y delegar `sgv.elflacoseba.online` como zona propia (NS delegation; el wildcard de la zona hija cubriría, pero agrega un nivel de configuración).
 
 **Consecuencia operativa**: el origen público del shell web es **una sola variable**, `SGV_WEB_ORIGIN`, que gobierna el CORS de la API (`AllowedOrigins__0`) y los links de recuperación de contraseña (`Smtp:WebBaseUrl`). Cambiarla exige **recrear** los contenedores (`docker compose up -d`): un `restart` no relee las variables de entorno. Las cookies de sesión y antiforgery son *host-only* (sin atributo `domain=`), así que un cambio de hostname no invalida las sesiones.
+
+> **El valor configurado tiene que ser el hostname que existe en el ingress del túnel**, no el que uno propone al escribir la documentación. Si se desalinean, la API acepta CORS de un host inexistente y rechaza el real, y los links de recuperación de contraseña se generan con una URL muerta. No rompe el login (el shell web consume la API server-side, sin CORS de por medio), así que el fallo es silencioso. La comprobación que lo detecta es comparar el `ingressRule` que reporta `docker logs <tunnel>` con el valor de `SGV_WEB_ORIGIN`.
 
 Detalle de la evidencia: `NASFLACO/SGV/docs/superpowers/evidence/task-6-diagnostico-tls-app-sgv.md`.
 
